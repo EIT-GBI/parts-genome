@@ -1,5 +1,5 @@
 import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs';
-import {assembleGene, exportRun, refineDesign} from './design.mjs';
+import {assembleGene, exportRun, refineDesign} from './design.mjs?v=watermark1';
 import {partitionSegments} from './segments.mjs';
 import {zipFiles} from './zip.mjs';
 
