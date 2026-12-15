@@ -1,3 +1,5 @@
+import {watermarkGene, watermarkVersion} from './watermark.mjs';
+
 export function mergeSpans(spans) {
   const result = [];
   for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
@@ -130,10 +132,11 @@ async function sha256(value) {
   return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function assembleGene(gene, strategy, design, readReference) {
+export async function assembleGene(gene, strategy, design, readReference, watermark) {
   const contig = `${gene.gene}_${strategy}`;
+  const components = assemblyComponents(design);
   const dna = [], bed = [], mapping = [];
-  for (const {kind, sourceStart, sourceEnd, start, end, event} of assemblyComponents(design)) {
+  for (const {kind, sourceStart, sourceEnd, start, end, event} of components) {
     const label = event?.annotation ?? 'Retained reference';
     mapping.push([contig, start, end, kind, 'chr21', sourceStart, sourceEnd, label]);
     bed.push([contig, start, end, label.replaceAll(' ', '_'), 0, gene.strand]);
@@ -149,26 +152,41 @@ export async function assembleGene(gene, strategy, design, readReference) {
       }
     }
   }
-  const sequence = dna.join('');
-  if (sequence.length !== design.bp || /[^ACGTN]/.test(sequence)) throw new Error(`${contig} failed sequence validation.`);
+  const reference = dna.join('');
+  if (reference.length !== design.bp || /[^ACGTN]/.test(reference)) throw new Error(`${contig} failed sequence validation.`);
+  let marks;
+  if (watermark) {
+    const id = (await sha256(JSON.stringify([
+      watermarkVersion, watermark.seed, watermark.run, gene.gene, gene.transcript, design.retained,
+      await sha256(reference),
+    ]))).slice(0, 32);
+    marks = watermarkGene(gene, strategy, components, reference, id);
+    for (const mark of marks.markers) {
+      bed.push([contig, mark.start, mark.end, `Watermark_${mark.kind}`, 0, '.']);
+    }
+  }
+  const sequence = marks?.sequence ?? reference;
+  const watermarkHeader = marks ? ` watermark_id=${marks.summary.id}` : '';
   const lines = sequence.match(/.{1,80}/g) ?? [];
-  const fasta = `>${contig} transcript=${gene.transcript} hg38_strand=${gene.strand} orientation=reference-forward\n${lines.join('\n')}\n`;
+  const fasta = `>${contig} transcript=${gene.transcript} hg38_strand=${gene.strand} orientation=reference-forward${watermarkHeader}\n${lines.join('\n')}\n`;
   const manifest = {
     contig, gene: gene.gene, transcript: gene.transcript, strategy, strand: gene.strand,
     retained: design.retained, toronto_score: gene.fitness, ambiguous_bp: (sequence.match(/N/g) ?? []).length,
     sha256: await sha256(sequence), ...counts(design),
   };
+  if (marks) manifest.watermark = marks.summary;
   bed.sort((a, b) => a[1] - b[1] || a[2] - b[2] || compareText(a[3], b[3]));
-  return {fasta, bed, mapping, manifest};
+  return {fasta, bed, mapping, manifest, markers: marks?.markers ?? []};
 }
 
 const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
 
-export async function exportRun(name, run, sources, choices, loadGene, readReference) {
+export async function exportRun(name, run, sources, choices, loadGene, readReference, {seed} = {}) {
+  const watermark = seed === undefined ? undefined : {seed, run: name};
   const genes = await Promise.all(run.genes.map(async symbol => {
     const {transcript, edits = []} = choices[symbol] ?? {};
     const gene = await loadGene(symbol, transcript);
-    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits), readReference);
+    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits), readReference, watermark);
   }));
   const manifestSources = {...sources};
   if (run.strategy !== 'inclusive') delete manifestSources.atac;
@@ -178,10 +196,22 @@ export async function exportRun(name, run, sources, choices, loadGene, readRefer
     orientation: 'hg38 reference forward. Each FASTA record contains one gene design.',
   };
   const columns = ['contig','start','end','kind','hg38_chrom','hg38_start','hg38_end','annotation'];
-  return {
+  if (watermark) manifest.watermark = {version: watermarkVersion, seed};
+  const files = {
     [`${name}.fa`]: genes.map(gene => gene.fasta).join(''),
     [`${name}.bed`]: tsv(genes.flatMap(gene => gene.bed)),
     [`${name}.mapping.tsv`]: tsv([columns,...genes.flatMap(gene => gene.mapping)]),
     'manifest.json': JSON.stringify(manifest, null, 2) + '\n',
   };
+  if (watermark) {
+    const columns = ['contig', 'watermark_id', 'kind', 'feature', 'start', 'end', 'hg38_chrom', 'hg38_start', 'hg38_end',
+      'hg38_chunk_start', 'hg38_chunk_end', 'substitution_offsets', 'signature_start', 'signature_end',
+      'reference_signature', 'watermarked_signature'];
+    files['watermark.tsv'] = tsv([columns, ...genes.flatMap(({manifest, markers}) => markers.map(mark => [
+      manifest.contig, manifest.watermark.id, mark.kind, mark.label, mark.start, mark.end, 'chr21', mark.hg38Start,
+      mark.hg38End, ...(mark.segment ?? ['', '']), mark.sites.join(','), mark.signatureStart, mark.signatureEnd,
+      mark.referenceSignature, mark.signature,
+    ]))]);
+  }
+  return files;
 }

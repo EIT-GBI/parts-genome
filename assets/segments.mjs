@@ -1,0 +1,35 @@
+export function partitionSegments(intervals, features, strategy, insertions = new Set()) {
+  const exons = features.Exon;
+  const introns = exons.slice(1).map(([start], index) => [exons[index][1], start]);
+  const atac = strategy === 'inclusive' ? features.ATAC : [];
+  const annotations = [
+    ['cds', 'CDS', features.CDS], ['utr5', '5′ UTR', features['5′ UTR']],
+    ['utr3', '3′ UTR', features['3′ UTR']], ['pls', 'PLS', features.Promoter],
+    ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'ATAC peak', atac],
+    ['exon', 'Exon', exons], ['intron', 'Intron', introns],
+  ];
+  const segments = [];
+  for (const [start, end] of intervals) {
+    const overlaps = annotations.map(([category, label, spans]) => [category, label,
+      spans.filter(([a, b]) => a < end && start < b)]);
+    const boundaries = new Set([start, end, ...[...insertions].filter(point => start < point && point < end)]);
+    for (const [, , spans] of overlaps) {
+      for (const [a, b] of spans) {
+        boundaries.add(Math.max(start, a));
+        boundaries.add(Math.min(end, b));
+      }
+    }
+    const ordered = [...boundaries].sort((a, b) => a - b);
+    for (let index = 1; index < ordered.length; index++) {
+      const a = ordered[index - 1], b = ordered[index];
+      const active = overlaps.filter(([, , spans]) => spans.some(([left, right]) => left <= a && b <= right));
+      const [category, label] = active[0] || ['flank', 'Flank'];
+      const annotations = active.map(([, name]) => name);
+      const description = annotations.join(', ') || label;
+      const previous = segments.at(-1);
+      if (previous?.end === a && previous.description === description && !insertions.has(a)) previous.end = b;
+      else segments.push({start: a, end: b, category, label, description, annotations});
+    }
+  }
+  return segments;
+}

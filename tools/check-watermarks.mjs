@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
+import {watermarkGene} from '../assets/watermark.mjs';
+
+const root = new URL('../data/', import.meta.url);
+const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
+const data = await json('dashboard.json');
+const loadGene = async (symbol, accession) => accession
+  ? (await json(`genes/${symbol}/${accession}.json`)).row : data.genes[symbol];
+const referenceFiles = new Map();
+async function readReference(start, end) {
+  const chunk = data.reference.find(part => part.start <= start && end <= part.end);
+  assert(chunk, `Missing hg38 interval ${start}–${end}`);
+  if (!referenceFiles.has(chunk.file)) referenceFiles.set(chunk.file, readFile(new URL(chunk.file, root), 'utf8'));
+  return (await referenceFiles.get(chunk.file)).slice(start - chunk.start, end - chunk.start);
+}
+
+const sequences = file => file.trim().split('>').slice(1).map(record => record.split('\n').slice(1).join(''));
+const tags = new Set();
+const markedSequences = new Set();
+let records = 0;
+for (const [name, run] of Object.entries(data.runs)) {
+  const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference);
+  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026'});
+  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026'});
+  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027'});
+  assert.deepEqual(marked, repeated);
+  assert.notEqual(marked[`${name}.fa`], changed[`${name}.fa`]);
+  assert.equal(baseline[`${name}.mapping.tsv`], marked[`${name}.mapping.tsv`]);
+  assert.equal(baseline['watermark.tsv'], undefined);
+  const manifest = JSON.parse(marked['manifest.json']);
+  assert.equal(manifest.watermark.seed, '2026');
+  const original = sequences(baseline[`${name}.fa`]);
+  const withMarks = sequences(marked[`${name}.fa`]);
+  const index = new Map(manifest.sequences.map((row, i) => [row.contig, i]));
+  const observed = manifest.sequences.map(() => new Set());
+  const reverseComplement = value => [...value].reverse().map(base => ({A: 'T', C: 'G', G: 'C', T: 'A'})[base]).join('');
+  for (const row of marked['watermark.tsv'].trim().split('\n').slice(1)) {
+    const [contig, id, kind, , , , , , , chunkStart, chunkEnd, edits, start, end, ref, alt] = row.split('\t');
+    const i = index.get(contig);
+    assert.equal(id, manifest.sequences[i].watermark.id);
+    assert.equal(original[i].slice(+start, +end), ref);
+    assert.equal(withMarks[i].slice(+start, +end), alt);
+    const positions = edits.split(',').map(Number);
+    assert.equal(positions.length, kind === 'CDS' ? 1 : 6);
+    for (const pos of positions) {
+      assert(!observed[i].has(pos));
+      assert.notEqual(original[i][pos], withMarks[i][pos]);
+      observed[i].add(pos);
+    }
+    if (kind === 'noncoding') {
+      assert(+chunkEnd - +chunkStart > 500);
+      assert.equal(alt.length, 31);
+      assert(!tags.has(alt) && !tags.has(reverseComplement(alt)));
+      tags.add(alt);
+    }
+  }
+  for (const [i, row] of manifest.sequences.entries()) {
+    assert.equal(withMarks[i].length, original[i].length);
+    assert(!markedSequences.has(withMarks[i]));
+    markedSequences.add(withMarks[i]);
+    const {cds, noncoding} = row.watermark;
+    assert(cds.translation_preserved, `${name}/${row.gene} CDS translation`);
+    assert.equal(cds.substitutions, Math.round(cds.annotated_bp / 100));
+    assert.equal(noncoding.tagged_chunks, noncoding.eligible_chunks);
+    assert.equal(observed[i].size, cds.substitutions + 6 * noncoding.tagged_chunks);
+    assert.equal([...original[i]].filter((base, j) => base !== withMarks[i][j]).length, observed[i].size);
+  }
+  records += manifest.sequences.length;
+}
+
+let isoforms = 0;
+for (const [symbol, {options}] of Object.entries(data.isoforms)) {
+  for (const {transcript} of options) {
+    const gene = await loadGene(symbol, transcript);
+    if (gene.designs.native) assert.deepEqual(gene.designs.native.retained, [gene.locus]);
+    const design = refineDesign(gene, 'core', []);
+    const row = await assembleGene(gene, 'core', design, readReference, {run: 'core-27', seed: 'isoforms'});
+    assert.equal(row.manifest.watermark.noncoding.tagged_chunks, row.manifest.watermark.noncoding.eligible_chunks);
+    isoforms++;
+  }
+}
+
+const sod = data.genes.SOD1;
+const start = sod.features.CDS[0][0] + 1;
+const interrupted = refineDesign(sod, 'core', [{action: 'remove', start, end: start}]);
+const partial = await assembleGene(sod, 'core', interrupted, readReference, {run: 'core-six', seed: 'test'});
+assert.equal(partial.manifest.watermark.cds.status, 'cds_interrupted');
+assert.equal(partial.manifest.watermark.cds.substitutions, 0);
+
+const features = {Exon: [], CDS: [], '5′ UTR': [], '3′ UTR': [], Promoter: [], rE2G: [], ATAC: []};
+const chunk = length => watermarkGene({features, strand: '+'}, 'core',
+  [{kind: 'native', start: 0, end: length, sourceStart: 100, sourceEnd: 100 + length}],
+  'ACGT'.repeat(126).slice(0, length), 'dd3a22131fd65bd53d9ce0ff07b2a3eb').summary.noncoding;
+assert.equal(chunk(500).tagged_chunks, 0);
+assert.equal(chunk(501).tagged_chunks, 1);
+console.log(`Verified all seven runs, ${records} distinct marked sequences, ${tags.size} non-coding tags, and ${isoforms} isoforms.`);

@@ -50,6 +50,7 @@ td.design:hover, td.design.active { background: #e2edf9; }
 .locus-track { position: relative; height: 14px; background: #e9e9e9; }
 .locus-track button, .locus-track span { position: absolute; top: 0; height: 100%; min-width: 2px; border: 0; padding: 0; background: #315e87; }
 .locus-track button { min-width: 6px; background: #777; }
+.native-loci button { min-width: 2px; }
 .locus-track button[aria-pressed="true"] { background: #0645a3; z-index: 1; }
 .locus-ruler { display: flex; justify-content: space-between; gap: 2px; font-variant-numeric: tabular-nums; }
 .gene-links { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-block: 6px 8px; }
@@ -93,3 +94,7 @@ select, .controls button { font: inherit; color: inherit; border: 1px solid #aaa
   thead th:first-child { width: 35%; }
   .design-links { gap: 0 5px; }
 }
+
+.segment-cell[data-watermarked] .segment-body { box-shadow: inset 0 -3px #753da1; }
+td[data-watermarked] .design-links::after { content: ' · Watermarked'; color: #753da1; }
+#watermark-seed { width: 7ch; }

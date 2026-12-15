@@ -1,11 +1,13 @@
 import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs';
-import {exportRun, refineDesign} from './design.mjs';
+import {assembleGene, exportRun, refineDesign} from './design.mjs';
+import {partitionSegments} from './segments.mjs';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
 const format = new Intl.NumberFormat('en-GB');
 const drafts = new Map();
 const selectedIsoforms = new Map();
+const watermarks = new Map();
 const panel = $('refinement');
 const designControls = document.querySelectorAll('[data-design]');
 const plotlyUrl = new URL('./plotly.min.js', import.meta.url).href;
@@ -28,6 +30,8 @@ let trackRequest = 0;
 let selectedSegment;
 let trackEvidence;
 let utr3PreviewFrame;
+let watermarkPreview;
+let watermarkRequest = 0;
 
 const draft = () => drafts.get(activeRun.name);
 const defaultGene = gene => activeRun.data.genes[gene];
@@ -36,7 +40,10 @@ const draftKey = gene => `${gene}/${geneRow(gene).transcript}`;
 const geneDraft = (gene = activeRun.gene) => draft().get(draftKey(gene));
 const baseline = (gene = activeRun.gene) => geneRow(gene).designs[activeRun.run.strategy];
 const retained = (gene = activeRun.gene) => geneDraft(gene)?.retained || baseline(gene).retained;
-const modified = gene => selectedIsoforms.has(gene) || geneDraft(gene);
+const watermarkSettings = name => watermarks.get(name) ?? {enabled: false, seed: '1'};
+const runHasChanges = (name, run) => watermarkSettings(name).enabled || run.genes.some(gene =>
+  selectedIsoforms.has(gene) || drafts.get(name)?.has(draftKey(gene)));
+const activeMarkers = () => watermarkPreview?.markers ?? [];
 
 function coordinateRange(start, end) {
   return `${format.format(start + 1)}–${format.format(end)}`;
@@ -54,45 +61,18 @@ function sameLabelBoundary(left, right) {
   const changes = [];
   if (ends.length) changes.push(`overlap ends for ${ends.join(', ')}`);
   if (starts.length) changes.push(`overlap starts for ${starts.join(', ')}`);
+  if (!changes.length) return undefined;
   return `At chr21:${format.format(right.start + 1)}, ${changes.join(' and ')}.`;
 }
 
-function annotatedSegments(intervals, features, strategy) {
-  const exons = features.Exon;
-  const introns = exons.slice(1).map(([start], index) => [exons[index][1], start]);
-  const atac = strategy === 'inclusive' ? features.ATAC : [];
-  const annotations = [
-    ['cds', 'CDS', features.CDS], ['utr5', '5′ UTR', features['5′ UTR']],
-    ['utr3', '3′ UTR', features['3′ UTR']], ['pls', 'PLS', features.Promoter],
-    ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'ATAC peak', atac],
-    ['exon', 'Exon', exons], ['intron', 'Intron', introns],
-  ];
-  const segments = [];
-  for (const [start, end] of intervals) {
-    const overlaps = annotations.map(([category, label, spans]) => [category, label,
-      spans.filter(([a, b]) => a < end && start < b)]);
-    const boundaries = new Set([start, end]);
-    for (const [, , spans] of overlaps) {
-      for (const [a, b] of spans) {
-        boundaries.add(Math.max(start, a));
-        boundaries.add(Math.min(end, b));
-      }
-    }
-    const ordered = [...boundaries].sort((a, b) => a - b);
-    for (let index = 1; index < ordered.length; index++) {
-      const a = ordered[index - 1], b = ordered[index];
-      const active = overlaps.filter(([, , spans]) => spans.some(([left, right]) => left <= a && b <= right));
-      const [category, label] = active[0] || ['flank', 'Flank'];
-      const annotations = active.map(([, name]) => name);
-      const description = annotations.join(', ') || label;
-      const previous = segments.at(-1);
-      if (previous?.end === a && previous.description === description) previous.end = b;
-      else segments.push({start: a, end: b, category, label, description, annotations});
-    }
-  }
+function annotatedSegments() {
+  const insertions = new Set(Object.keys(baseline().events).map(Number));
+  const segments = partitionSegments(retained(), geneRow().features, activeRun.run.strategy, insertions);
   for (let index = 1; index < segments.length; index++) {
     const left = segments[index - 1], right = segments[index];
-    const reason = sameLabelBoundary(left, right);
+    const reason = left.end === right.start && insertions.has(right.start)
+      ? `A synthetic insertion separates the blocks at chr21:${format.format(right.start + 1)}.`
+      : sameLabelBoundary(left, right);
     if (reason) {
       left.nextBoundary = reason;
       right.previousBoundary = reason;
@@ -150,6 +130,11 @@ function plotShapes(previewBp) {
       shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: cut, x1: cut, y0: 0, y1: 1,
         line: {color: '#237369', width: 1.5}});
     }
+  }
+  for (const marker of activeMarkers()) {
+    const center = (marker.hg38Start + marker.hg38End) / 2;
+    shapes.push({type: 'line', xref: 'x', yref: 'y', x0: center, x1: center, y0: -.34, y1: .34,
+      line: {color: '#753da1', width: 1.5}});
   }
   return shapes;
 }
@@ -252,8 +237,7 @@ function dragEdge(event, segment, edge, tile, count) {
 
 function renderSegments() {
   const track = $('retained-segments');
-  const { features } = geneRow();
-  const segments = annotatedSegments(retained(), features, activeRun.run.strategy);
+  const segments = annotatedSegments();
   const previous = selectedSegment;
   selectedSegment = previous && segments.find(segment => segment.category === previous.category &&
     segment.start < previous.end && previous.start < segment.end);
@@ -274,6 +258,11 @@ function renderSegments() {
     control.textContent = segment.label === 'rE2G enhancer' ? 'Enhancer' : segment.label;
     const label = `${segment.description} · ${count.textContent} · chr21:${coordinateRange(segment.start, segment.end)}`;
     const notes = boundaryNotes(segment);
+    const marks = activeMarkers().filter(marker => segment.start <= marker.hg38Start && marker.hg38End <= segment.end);
+    if (marks.length) {
+      tile.dataset.watermarked = '';
+      notes.push(marks[0].kind === 'CDS' ? `${marks.length} synonymous substitutions` : 'Non-coding sequencing tag');
+    }
     control.title = [label, ...notes].join('\n');
     control.setAttribute('aria-label', label);
     if (notes.length) control.setAttribute('aria-description', notes.join(' '));
@@ -311,15 +300,33 @@ function renderDraft() {
   $('draft-info').textContent = `${activeRun.gene}: ${format.format(bp)} bp · Run: ${format.format(total)} bp${scope}${coding}`;
   $('delete-segment').disabled = busy || native || !selectedSegment;
   $('undo').disabled = busy || !geneDraft();
-  const changed = activeRun.run.genes.some(modified);
-  $('export-draft').hidden = native && !changed;
-  $('export-draft').disabled = busy || !changed;
+  const settings = watermarkSettings(activeRun.name);
+  const toggle = $('toggle-watermark');
+  toggle.disabled = busy;
+  toggle.setAttribute('aria-pressed', String(settings.enabled));
+  toggle.textContent = settings.enabled ? 'Remove watermark' : 'Add watermark';
+  $('watermark-seed').disabled = busy;
+  $('export-draft').disabled = busy;
+  const status = $('watermark-status');
+  const summary = watermarkPreview?.manifest.watermark;
+  const skippedCds = summary && !summary.cds.translation_preserved && summary.cds.annotated_bp;
+  const tags = summary?.noncoding;
+  const chunkCount = tags && tags.tagged_chunks !== tags.eligible_chunks
+    ? `${tags.tagged_chunks}/${tags.eligible_chunks}` : tags?.tagged_chunks;
+  status.textContent = summary
+    ? `${summary.cds.substitutions} CDS substitutions · ${chunkCount} non-coding tags${skippedCds ? ' · CDS skipped' : ''}`
+    : '';
+  status.title = summary ? `Watermark ID ${summary.id}` : '';
+  for (const control of designControls) {
+    control.closest('td').toggleAttribute('data-watermarked', watermarkSettings(control.dataset.design).enabled);
+  }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
   renderUtr3Tools();
 }
 
 function renderLocus() {
-  const { genes } = activeRun.run;
+  const { genes, strategy } = activeRun.run;
+  const native = strategy === 'native';
   const { chrom, start, end } = activeRun.data.sources.region;
   const width = end - start;
   const rows = [];
@@ -343,15 +350,15 @@ function renderLocus() {
   const sequence = document.createElement('div');
   sequence.className = 'locus-track';
   const positions = document.createElement('div');
-  positions.className = 'locus-track';
+  positions.className = native ? 'locus-track native-loci' : 'locus-track';
   for (const gene of genes) {
-    for (const [a, b] of retained(gene)) {
+    for (const [a, b] of native ? [] : retained(gene)) {
       const block = document.createElement('span');
       place(block, a, b);
       block.title = `${gene} · Retained chr21:${coordinateRange(a, b)}`;
       sequence.append(block);
     }
-    const locus = geneRow(gene).locus;
+    const locus = native ? retained(gene)[0] : geneRow(gene).locus;
     const marker = document.createElement('button');
     marker.type = 'button';
     marker.tabIndex = -1;
@@ -362,8 +369,8 @@ function renderLocus() {
     place(marker, ...locus);
     positions.append(marker);
   }
-  row('Retained', sequence);
-  row('Gene loci', positions);
+  if (!native) row('Retained', sequence);
+  row(native ? 'Retained loci' : 'Gene loci', positions);
   $('run-locus').replaceChildren(...rows);
 }
 
@@ -393,7 +400,7 @@ function plotly() {
 }
 
 function retainedTrackValues() {
-  const segments = annotatedSegments(retained(), geneRow().features, activeRun.run.strategy);
+  const segments = annotatedSegments();
   const colors = segments.map(({ category }) => segmentColors[category]);
   return {
     base: segments.map(({ start }) => start),
@@ -448,6 +455,7 @@ function selectGene(gene, focus = false) {
 
 function refreshGene() {
   selectedSegment = undefined;
+  watermarkPreview = undefined;
   trackEvidence = undefined;
   $('gene-tracks').hidden = true;
   $('utr3-zoom').setAttribute('aria-pressed', 'false');
@@ -459,6 +467,7 @@ function refreshGene() {
   renderSegments();
   renderDraft();
   showTracks();
+  void refreshWatermark();
 }
 
 function showIsoformOptions(gene) {
@@ -503,6 +512,7 @@ for (const control of designControls) {
       const previousGene = activeRun?.gene;
       const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
       activeRun = { name, run, data, control };
+      $('watermark-seed').value = watermarkSettings(name).seed;
       if (!drafts.has(name)) drafts.set(name, new Map());
       $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${run.genes.length} genes`;
       setGeneControls();
@@ -546,7 +556,7 @@ function updateEdits(edits) {
     if (edits.length) draft().set(draftKey(gene), { edits, bp, retained });
     else draft().delete(draftKey(gene));
     renderLocus();
-    await renderSegments();
+    await refreshWatermark();
     const chart = $('gene-tracks');
     const index = chart.data?.findIndex(trace => trace.name === retainedTrackName);
     if (!chart.hidden && index >= 0) {
@@ -613,16 +623,92 @@ document.addEventListener('keydown', event => {
     deleteSegment();
   }
 });
-$('export-draft').addEventListener('click', () => whileBusy(async () => {
-  const edits = Object.fromEntries(activeRun.run.genes.filter(modified).map(gene => [gene, {
-    transcript: geneRow(gene).transcript, edits: geneDraft(gene)?.edits || [],
-  }]));
-  const {name, run, data} = activeRun;
-  const files = await exportRun(name, run, data.sources, edits, loadGene, readReference);
+async function refreshWatermark() {
+  const request = ++watermarkRequest;
+  const {name, run} = activeRun;
+  const {enabled, seed} = watermarkSettings(name);
+  watermarkPreview = undefined;
+  if (enabled) {
+    const row = geneRow();
+    try {
+      const design = refineDesign(row, run.strategy, geneDraft()?.edits ?? []);
+      const preview = await assembleGene(row, run.strategy, design, readReference, {run: name, seed});
+      if (request !== watermarkRequest) return;
+      watermarkPreview = preview;
+    } catch (error) {
+      if (request !== watermarkRequest) return;
+      $('action-status').textContent = error.message;
+    }
+  }
+  await renderSegments();
+  if (request === watermarkRequest) renderDraft();
+}
+
+function setWatermark(settings) {
+  watermarks.set(activeRun.name, settings);
+  const update = refreshWatermark();
+  renderDraft();
+  return update;
+}
+
+const inputSeed = () => $('watermark-seed').value.trim() || '1';
+
+$('toggle-watermark').addEventListener('click', () => {
+  const {enabled} = watermarkSettings(activeRun.name);
+  setWatermark({enabled: !enabled, seed: inputSeed()});
+});
+$('watermark-seed').addEventListener('input', () => {
+  const {enabled} = watermarkSettings(activeRun.name);
+  const settings = {enabled, seed: inputSeed()};
+  if (enabled) setWatermark(settings);
+  else watermarks.set(activeRun.name, settings);
+});
+$('watermark-seed').addEventListener('change', event => {
+  event.target.value = inputSeed();
+});
+
+async function buildRunFiles(name, data) {
+  const run = data.runs[name];
+  const choices = {};
+  for (const gene of run.genes) {
+    const edits = drafts.get(name)?.get(draftKey(gene))?.edits ?? [];
+    if (selectedIsoforms.has(gene) || edits.length) choices[gene] = {transcript: geneRow(gene).transcript, edits};
+  }
+  const {enabled, seed} = watermarkSettings(name);
+  return exportRun(name, run, data.sources, choices, loadGene, readReference, {seed: enabled ? seed : undefined});
+}
+
+function downloadZip(name, files) {
   const url = URL.createObjectURL(zipFiles(files));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${activeRun.name}-draft.zip`;
+  link.download = `${name}.zip`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$('export-draft').addEventListener('click', () => whileBusy(async () => {
+  const {name, data} = activeRun;
+  downloadZip(name, await buildRunFiles(name, data));
 }));
+
+for (const link of document.querySelectorAll('.design-links a')) {
+  link.addEventListener('click', event => {
+    const name = link.closest('td').dataset.run;
+    const data = activeRun?.data;
+    if (!data || !runHasChanges(name, data.runs[name])) return;
+    event.preventDefault();
+    whileBusy(async () => downloadZip(name, await buildRunFiles(name, data)));
+  });
+}
+
+$('export-all').addEventListener('click', event => {
+  const data = activeRun?.data;
+  if (!data || !Object.entries(data.runs).some(([name, run]) => runHasChanges(name, run))) return;
+  event.preventDefault();
+  whileBusy(async () => {
+    const files = await Promise.all(Object.keys(data.runs).map(async name =>
+      Object.entries(await buildRunFiles(name, data)).map(([path, content]) => [`${name}/${path}`, content])));
+    downloadZip('all', Object.fromEntries(files.flat()));
+  });
+});
