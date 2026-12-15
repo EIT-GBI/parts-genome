@@ -98,3 +98,10 @@ select, .controls button { font: inherit; color: inherit; border: 1px solid #aaa
 .segment-cell[data-watermarked] .segment-body { box-shadow: inset 0 -3px #753da1; }
 td[data-watermarked] .design-links::after { content: ' · Watermarked'; color: #753da1; }
 #watermark-seed { width: 7ch; }
+
+.gene-stats-scroll { overflow-x: auto; margin-block: 5px; }
+#gene-stats { table-layout: auto; font-variant-numeric: tabular-nums; }
+#gene-stats th, #gene-stats td { width: auto; padding: 3px 6px; white-space: nowrap; }
+#gene-stats th { font-size: 11px; }
+#synthetic-elements { margin-block: 6px; }
+#promoter-guide { font-size: 11px; }

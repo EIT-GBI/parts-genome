@@ -8,6 +8,14 @@ The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform s
 
 Core groups consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, Core retains up to 50 bp from both native intron ends. Overlapping flanks retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
+## Synthetic elements and gene statistics
+
+Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The dashboard shows the selected parts and assembles them in the correct strand orientation. The FASTA, BED, mapping TSV and manifest reflect the same selections.
+
+The default compares endogenous HAP‑1 TPM by order of magnitude. SOD1 and GART default to the 500 bp human PGK1 upstream fragment because their TPM values and PGK1’s are in the hundreds. The other four genes default to their native promoter. Endogenous TPM is a selection proxy. Cassette TPM remains unmeasured. The gene stats table uses the port 8064 headers and fitness ranks from the same 216-gene region. The RNA score follows the selected isoform. [HAP‑1 controls](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111272) · [PGK1 MANE Select transcript](https://genome.ucsc.edu/cgi-bin/hgc?db=hg38&g=mane&c=chrX&i=ENST00000373316.5&o=78104247&t=78129295)
+
+The part catalogue records a sequence source for each element. The promoter menu includes Promega minP, the JeT variant and SCP1. The 5′ UTRs come from published design sequences, and the 3′ processing menu includes the existing SV40 late element and synthetic poly(A). [minP and 3′ processing annotations](https://www.ncbi.nlm.nih.gov/nuccore/DQ904455.1) · [JeT variant](https://patents.google.com/patent/US10016514B2/en) · [SCP1](https://doi.org/10.1093/nar/gkag1052) · [Designed 5′ UTRs](https://doi.org/10.1038/s41467-024-49508-2)
+
 ## Sequence watermarking
 
 Open a design, enter a seed, and select **Add watermark**. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Purple marks identify tagged blocks and sites. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.

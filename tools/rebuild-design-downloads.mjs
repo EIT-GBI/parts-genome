@@ -4,12 +4,20 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {withCoreRunTotals} from '../assets/core-introns.mjs';
+import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {exportRun} from '../assets/design.mjs';
 
+const strategies = new Set(process.argv.slice(2));
+if (!strategies.size) for (const strategy of ['core', 'synthetic']) strategies.add(strategy);
+for (const strategy of strategies) {
+  if (strategy !== 'core' && strategy !== 'synthetic') throw new Error(`Unsupported rebuild strategy ${strategy}.`);
+}
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
 const downloads = new URL('downloads/', site);
-const dashboard = withCoreRunTotals(JSON.parse(await readFile(new URL('dashboard.json', data), 'utf8')));
+const json = async name => JSON.parse(await readFile(new URL(name, data), 'utf8'));
+const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
+const dashboard = withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic);
 const referenceTiles = new Map();
 async function readReference(start, end) {
   const tile = dashboard.reference.find(chunk => chunk.start <= start && end <= chunk.end);
@@ -18,7 +26,7 @@ async function readReference(start, end) {
   return (await referenceTiles.get(tile.file)).slice(start - tile.start, end - tile.start);
 }
 
-const scratch = await mkdtemp(join(tmpdir(), 'parts-genome-core-'));
+const scratch = await mkdtemp(join(tmpdir(), 'parts-genome-downloads-'));
 const archive = (directory, files) =>
   execFileSync('zip', ['-q', '-9', '-X', '-', ...files], {cwd: directory, maxBuffer: 8 * 1024 * 1024});
 
@@ -29,8 +37,8 @@ try {
   const combined = new Map();
   for (const [name, run] of Object.entries(dashboard.runs)) {
     let files;
-    if (run.strategy === 'core') {
-      files = await exportRun(name, run, dashboard.sources, {}, gene => dashboard.genes[gene], readReference);
+    if (strategies.has(run.strategy)) {
+      files = await exportRun(name, run, dashboard.sources, {}, gene => dashboard.genes[gene], readReference, {synthetic});
       const dir = join(scratch, name);
       await mkdir(dir);
       for (const [path, content] of Object.entries(files)) await writeFile(join(dir, path), content);

@@ -1,5 +1,6 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=core-minimal-flanks';
-import {assembleGene, exportRun, refineDesign} from './design.mjs?v=watermark1';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-parts';
+import {assembleGene, exportRun, refineDesign} from './design.mjs?v=synthetic-parts';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-parts';
 import {partitionSegments} from './segments.mjs';
 import {zipFiles} from './zip.mjs';
 
@@ -8,8 +9,10 @@ const format = new Intl.NumberFormat('en-GB');
 const drafts = new Map();
 const selectedIsoforms = new Map();
 const watermarks = new Map();
+const syntheticSelections = new Map();
 const panel = $('refinement');
 const designControls = document.querySelectorAll('[data-design]');
+const syntheticControls = document.querySelectorAll('[data-synthetic-part]');
 const plotlyUrl = new URL('./plotly.min.js', import.meta.url).href;
 const retainedTrackName = 'Retained sequence';
 const segmentColors = {
@@ -38,11 +41,16 @@ const defaultGene = gene => activeRun.data.genes[gene];
 const geneRow = (gene = activeRun.gene) => selectedIsoforms.get(gene) || defaultGene(gene);
 const draftKey = gene => `${gene}/${geneRow(gene).transcript}`;
 const geneDraft = (gene = activeRun.gene) => draft().get(draftKey(gene));
-const baseline = (gene = activeRun.gene) => geneRow(gene).designs[activeRun.run.strategy];
-const retained = (gene = activeRun.gene) => geneDraft(gene)?.retained || baseline(gene).retained;
+const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
+const baseline = (gene = activeRun.gene) => activeRun.run.strategy === 'synthetic'
+  ? syntheticDesign(geneRow(gene), activeRun.data.syntheticConfig, syntheticOverrides(gene))
+  : geneRow(gene).designs[activeRun.run.strategy];
+const currentDesign = (gene = activeRun.gene) => geneDraft(gene) ?? baseline(gene);
+const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
 const watermarkSettings = name => watermarks.get(name) ?? {enabled: false, seed: '1'};
 const runHasChanges = (name, run) => watermarkSettings(name).enabled || run.genes.some(gene =>
-  selectedIsoforms.has(gene) || drafts.get(name)?.has(draftKey(gene)));
+  selectedIsoforms.has(gene) || drafts.get(name)?.has(draftKey(gene)) ||
+  (run.strategy === 'synthetic' && syntheticOverrides(gene)));
 const activeMarkers = () => watermarkPreview?.markers ?? [];
 
 function coordinateRange(start, end) {
@@ -286,13 +294,13 @@ function renderSegments() {
 }
 
 function renderDraft() {
-  const stock = baseline();
-  const bp = geneDraft()?.bp ?? stock.bp;
-  const total = activeRun.run.genes.reduce((sum, gene) => sum + (geneDraft(gene)?.bp ?? baseline(gene).bp), 0);
+  const design = currentDesign();
+  const bp = design.bp;
+  const total = activeRun.run.genes.reduce((sum, gene) => sum + currentDesign(gene).bp, 0);
   const native = activeRun.run.strategy === 'native';
   $('edit-actions').hidden = native;
   const scope = native
-    ? ` · Entire original locus chr21:${coordinateRange(...stock.bounds)}.` : '';
+    ? ` · Entire original locus chr21:${coordinateRange(...design.bounds)}.` : '';
   const current = retained();
   const lostCds = geneRow().features.CDS.reduce((lost, [a, b]) =>
     lost + b - a - current.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0), 0);
@@ -321,6 +329,7 @@ function renderDraft() {
     control.closest('td').toggleAttribute('data-watermarked', watermarkSettings(control.dataset.design).enabled);
   }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
+  renderSyntheticControls();
   renderUtr3Tools();
 }
 
@@ -453,6 +462,50 @@ function selectGene(gene, focus = false) {
   showIsoformOptions(gene);
 }
 
+function renderGeneStats(row) {
+  const {stats} = activeRun.data.syntheticConfig;
+  const gene = stats.genes[row.gene];
+  const isoform = gene.isoforms[row.transcript];
+  const fitness = screen => Number.isFinite(gene.fitness[screen])
+    ? `${gene.fitness[screen].toFixed(3)} (${gene.ranks[screen]})` : '—';
+  const rna = isoform.rnaStatus === 'zero_positive_coverage'
+    ? 'zero positive RNA signal' : `${(100 * isoform.rnaScore).toFixed(2)}% score`;
+  const values = [row.gene, row.transcript, row.strand, format.format(isoform.cdsBp), rna,
+    fitness('dgrna'), fitness('Toronto'), gene.tpm?.toFixed(2) ?? '—',
+    gene.regulators == null ? '—' : format.format(gene.regulators), coordinateRange(isoform.start, isoform.end)];
+  $('gene-stats-values').replaceChildren(...values.map(value => {
+    const cell = document.createElement('td');
+    cell.textContent = value;
+    return cell;
+  }));
+}
+
+function renderSyntheticControls() {
+  const hidden = activeRun.run.strategy !== 'synthetic';
+  $('synthetic-elements').hidden = hidden;
+  if (hidden) return;
+  const {parts} = activeRun.data.syntheticConfig;
+  const {selections, promoter_default: defaultPromoter, guidance} = currentDesign().synthetic_parts;
+  for (const control of syntheticControls) {
+    const field = control.dataset.syntheticPart;
+    if (!control.options.length) {
+      control.replaceChildren(...parts[field].map(part => new Option(
+        part.bp ? `${part.name} · ${part.bp} bp` : part.name, part.id)));
+    }
+    control.value = selections[field].id;
+    control.disabled = busy;
+    control.title = selections[field].source_detail ?? '';
+  }
+  const info = $('promoter-guide');
+  if (guidance.reference_gene) {
+    const name = parts.promoter.find(part => part.id === defaultPromoter).name;
+    info.textContent = `Default ${name} · ${guidance.reference_gene} at ${guidance.reference_tpm.toFixed(2)} TPM as a proxy`;
+  } else {
+    info.textContent = 'Default Native · no same-decade promoter reference';
+  }
+  info.title = 'The proxy uses endogenous HAP‑1 expression. The assembled cassette’s TPM remains unmeasured.';
+}
+
 function refreshGene() {
   selectedSegment = undefined;
   watermarkPreview = undefined;
@@ -462,6 +515,7 @@ function refreshGene() {
   $('utr3-zoom').textContent = 'Zoom to 3′ UTR';
   const row = geneRow();
   $('gene-title').textContent = `${row.gene} · ${row.strand} strand`;
+  renderGeneStats(row);
   $('action-status').textContent = '';
   renderLocus();
   renderSegments();
@@ -549,22 +603,46 @@ async function whileBusy(work) {
   }
 }
 
+async function syncDraftView() {
+  renderLocus();
+  await refreshWatermark();
+  const chart = $('gene-tracks');
+  const index = chart.data?.findIndex(trace => trace.name === retainedTrackName) ?? -1;
+  if (chart.hidden || index < 0) return;
+  const {marker, ...spans} = retainedTrackValues();
+  const styles = {...spans, 'marker.color': marker.color, 'marker.line.color': marker.line.color};
+  const values = Object.entries(styles).map(([field, value]) => [field, [value]]);
+  await window.Plotly.restyle(chart, Object.fromEntries(values), [index]);
+}
+
 function updateEdits(edits) {
   return whileBusy(async () => {
-    const gene = activeRun.gene;
-    const { bp, retained } = refineDesign(geneRow(), activeRun.run.strategy, edits);
-    if (edits.length) draft().set(draftKey(gene), { edits, bp, retained });
-    else draft().delete(draftKey(gene));
-    renderLocus();
-    await refreshWatermark();
-    const chart = $('gene-tracks');
-    const index = chart.data?.findIndex(trace => trace.name === retainedTrackName);
-    if (!chart.hidden && index >= 0) {
-      const { marker, ...spans } = retainedTrackValues();
-      const styles = {...spans, 'marker.color': marker.color, 'marker.line.color': marker.line.color};
-      const values = Object.entries(styles).map(([field, value]) => [field, [value]]);
-      await window.Plotly.restyle(chart, Object.fromEntries(values), [index]);
-    }
+    const design = refineDesign(geneRow(), activeRun.run.strategy, edits, baseline());
+    if (edits.length) draft().set(draftKey(activeRun.gene), {...design, edits});
+    else draft().delete(draftKey(activeRun.gene));
+    await syncDraftView();
+  });
+}
+
+for (const control of syntheticControls) {
+  control.addEventListener('change', () => {
+    const {syntheticPart: field} = control.dataset;
+    const selected = control.value;
+    return whileBusy(async () => {
+      const gene = activeRun.gene;
+      const config = activeRun.data.syntheticConfig;
+      const {selection: defaults} = syntheticDefaults(gene, config);
+      const choices = {...syntheticOverrides(gene)};
+      if (selected === defaults[field]) delete choices[field];
+      else choices[field] = selected;
+      const stock = syntheticDesign(geneRow(), config, choices);
+      const edits = geneDraft()?.edits ?? [];
+      const design = refineDesign(geneRow(), 'synthetic', edits, stock);
+      if (Object.keys(choices).length) syntheticSelections.set(draftKey(gene), choices);
+      else syntheticSelections.delete(draftKey(gene));
+      if (edits.length) draft().set(draftKey(gene), {...design, edits});
+      await syncDraftView();
+    });
   });
 }
 
@@ -631,7 +709,7 @@ async function refreshWatermark() {
   if (enabled) {
     const row = geneRow();
     try {
-      const design = refineDesign(row, run.strategy, geneDraft()?.edits ?? []);
+      const design = currentDesign();
       const preview = await assembleGene(row, run.strategy, design, readReference, {run: name, seed});
       if (request !== watermarkRequest) return;
       watermarkPreview = preview;
@@ -672,10 +750,11 @@ async function buildRunFiles(name, data) {
   const choices = {};
   for (const gene of run.genes) {
     const edits = drafts.get(name)?.get(draftKey(gene))?.edits ?? [];
-    if (selectedIsoforms.has(gene) || edits.length) choices[gene] = {transcript: geneRow(gene).transcript, edits};
+    const parts = run.strategy === 'synthetic' ? syntheticOverrides(gene) : undefined;
+    if (selectedIsoforms.has(gene) || edits.length || parts) choices[gene] = {transcript: geneRow(gene).transcript, edits, parts};
   }
   const {enabled, seed} = watermarkSettings(name);
-  return exportRun(name, run, data.sources, choices, loadGene, readReference, {seed: enabled ? seed : undefined});
+  return exportRun(name, run, data.sources, choices, loadGene, readReference, {seed: enabled ? seed : undefined, synthetic: data.syntheticConfig});
 }
 
 function downloadZip(name, files) {

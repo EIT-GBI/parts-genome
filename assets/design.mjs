@@ -1,3 +1,4 @@
+import {syntheticDesign} from './synthetic.mjs?v=synthetic-parts';
 import {watermarkGene, watermarkVersion} from './watermark.mjs';
 
 export function mergeSpans(spans) {
@@ -39,8 +40,7 @@ function counts(design) {
   return {native_bp: native, added_bp: added, bp: native + added, intervals: design.retained.length};
 }
 
-export function refineDesign(gene, strategy, edits) {
-  const design = gene.designs[strategy];
+export function refineDesign(gene, strategy, edits, design = gene.designs[strategy]) {
   if (!design) throw new Error('This gene is outside the selected strategy.');
   if (!Array.isArray(edits) || edits.length > 200) throw new Error('Submit up to 200 interval changes.');
   if (strategy === 'native' && edits.length) throw new Error('Native uses the full contiguous reference locus.');
@@ -175,21 +175,26 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
     sha256: await sha256(sequence), ...counts(design),
   };
   if (marks) manifest.watermark = marks.summary;
+  if (design.synthetic_parts) manifest.synthetic_parts = design.synthetic_parts;
   bed.sort((a, b) => a[1] - b[1] || a[2] - b[2] || compareText(a[3], b[3]));
   return {fasta, bed, mapping, manifest, markers: marks?.markers ?? []};
 }
 
 const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
 
-export async function exportRun(name, run, sources, choices, loadGene, readReference, {seed} = {}) {
+export async function exportRun(name, run, sources, choices, loadGene, readReference, {seed, synthetic} = {}) {
   const watermark = seed === undefined ? undefined : {seed, run: name};
   const genes = await Promise.all(run.genes.map(async symbol => {
-    const {transcript, edits = []} = choices[symbol] ?? {};
+    const {transcript, edits = [], parts} = choices[symbol] ?? {};
     const gene = await loadGene(symbol, transcript);
-    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits), readReference, watermark);
+    const design = run.strategy === 'synthetic' ? syntheticDesign(gene, synthetic, parts) : gene.designs[run.strategy];
+    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits, design), readReference, watermark);
   }));
   const manifestSources = {...sources};
   if (run.strategy !== 'inclusive') delete manifestSources.atac;
+  if (run.strategy === 'synthetic' && synthetic) {
+    manifestSources.synthetic_parts = {hap1_tpm: synthetic.stats.hap1Source, expression: 'Endogenous TPM guides the default promoter choice. Cassette TPM remains unmeasured.'};
+  }
   const manifest = {
     sequences: genes.map(gene => gene.manifest), edits: choices, sources: manifestSources,
     coordinates: 'BED and mapping intervals are zero-based, half-open. Genomic interval edits are 1-based, inclusive.',

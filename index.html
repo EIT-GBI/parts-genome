@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=11">
-  <script type="module" src="./assets/workbench.js?v=core-minimal-flanks"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=12">
+  <script type="module" src="./assets/workbench.js?v=synthetic-parts"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=core-minimal-flanks">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=synthetic-parts">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -92,7 +92,7 @@
           <td class="design" data-run="synthetic">
             <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 19,059 bp">19,059 bp</button>
             <div class="design-links">
-              <a download href="./downloads/synthetic.zip" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/synthetic.zip?v=synthetic-parts" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
           <td class="empty"></td>
@@ -110,6 +110,30 @@
         <div class="gene-heading controls">
           <h3 id="gene-title"></h3>
           <label title="HAP-1 RNA score: exon–RNA overlap × fraction of exons with positive coverage">RefSeq isoform <select id="isoform" disabled></select></label>
+        </div>
+        <div class="gene-stats-scroll">
+          <table id="gene-stats" aria-label="Gene statistics">
+            <thead><tr>
+              <th scope="col">Gene</th>
+              <th scope="col">One RefSeq isoform</th>
+              <th scope="col">Strand</th>
+              <th scope="col">CDS bp</th>
+              <th scope="col">Custom RNA score</th>
+              <th scope="col" title="Rank within the 216-gene region on port 8064">dgrna fitness (rank)</th>
+              <th scope="col" title="Rank within the 216-gene region on port 8064">Toronto fitness (rank)</th>
+              <th scope="col" title="Mean of three GSE111272 HAP-1 controls">HAP1 TPM</th>
+              <th scope="col">rE2G regulators</th>
+              <th scope="col">Genomic span (1-based)</th>
+            </tr></thead>
+            <tbody><tr id="gene-stats-values"></tr></tbody>
+          </table>
+        </div>
+        <div id="synthetic-elements" class="controls" role="group" aria-label="Synthetic elements" hidden>
+          <label>Promoter <select data-synthetic-part="promoter" aria-describedby="promoter-guide"></select></label>
+          <label>5′ UTR <select data-synthetic-part="utr5"></select></label>
+          <label>Start adapter <select data-synthetic-part="adapter"></select></label>
+          <label>3′ processing <select data-synthetic-part="utr3"></select></label>
+          <span id="promoter-guide" class="muted"></span>
         </div>
         <div class="segment-header"><strong>Retained segments</strong><span id="segment-selection" class="muted"></span></div>
         <div id="retained-segments" class="segment-strip" role="group" aria-label="Retained segments in hg38 order"></div>

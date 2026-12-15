@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
+import {syntheticDefaults, syntheticDesign, syntheticFields, withSyntheticRunTotals} from '../assets/synthetic.mjs';
+
+const directory = new URL('../data/', import.meta.url);
+const json = async path => JSON.parse(await readFile(new URL(path, directory), 'utf8'));
+const config = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
+const snapshot = await json('dashboard.json');
+const dashboard = withSyntheticRunTotals(snapshot, config);
+const run = dashboard.runs.synthetic;
+const loadGene = async (gene, transcript) => transcript
+  ? (await json(`genes/${gene}/${transcript}.json`)).row : dashboard.genes[gene];
+const tiles = new Map();
+async function readReference(start, end) {
+  const tile = dashboard.reference.find(part => part.start <= start && end <= part.end);
+  assert(tile, `Missing hg38 interval ${start}–${end}`);
+  if (!tiles.has(tile.file)) tiles.set(tile.file, readFile(new URL(tile.file, directory), 'utf8'));
+  return (await tiles.get(tile.file)).slice(start - tile.start, end - tile.start);
+}
+const reverseComplement = seq => [...seq].reverse().map(base => ({A: 'T', C: 'G', G: 'C', T: 'A'})[base]).join('');
+const fastaDna = fasta => fasta.trim().split('\n').slice(1).join('');
+assert.equal(config.stats.regionGenes, 216);
+assert.equal(config.stats.genes.SOD1.tpm.toFixed(2), '195.62');
+assert.equal(config.stats.genes.SOD1.ranks.Toronto, 4);
+for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
+  for (const {transcript, score} of options) {
+    const info = config.stats.genes[name].isoforms[transcript];
+    assert.equal(info.rnaScore, score);
+    assert(info.start < info.end);
+    assert(info.cdsBp > 0);
+  }
+}
+
+for (const symbol of run.genes) {
+  const {selection, guidance} = syntheticDefaults(symbol, config);
+  assert.equal(selection.promoter, ['SOD1', 'GART'].includes(symbol) ? 'hPGK1' : 'native');
+  assert.equal(guidance.target_tpm, config.stats.genes[symbol].tpm);
+  for (const {transcript} of snapshot.isoforms[symbol].options) {
+    const gene = await loadGene(symbol, transcript);
+    const baseline = syntheticDesign(gene, config, {promoter: 'native'});
+    assert.deepEqual(baseline.retained, gene.designs.synthetic.retained);
+    assert.equal(baseline.bp, gene.designs.synthetic.bp);
+    const original = await assembleGene(gene, 'synthetic', gene.designs.synthetic, readReference);
+    const copied = await assembleGene(gene, 'synthetic', baseline, readReference);
+    assert.equal(original.fasta, copied.fasta);
+  }
+}
+
+for (const symbol of ['SOD1', 'GART']) {
+  const gene = await loadGene(symbol);
+  for (const field of syntheticFields) for (const option of config.parts[field]) {
+    const settings = {promoter: 'hPGK1', utr5: 'UTR45', adapter: 'kozak6', utr3: 'spA49', [field]: option.id};
+    const configured = syntheticDesign(gene, config, settings);
+    const result = await assembleGene(gene, 'synthetic', refineDesign(gene, 'synthetic', [], configured), readReference);
+    assert.equal(result.manifest.synthetic_parts.selections[field].id, option.id);
+    const refCds = (await Promise.all(gene.features.CDS.map(([a, b]) => readReference(a, b)))).join('').toUpperCase();
+    const strandSequence = gene.strand === '-' ? reverseComplement(fastaDna(result.fasta)) : fastaDna(result.fasta);
+    const [promoter, utr5, adapter, utr3] = syntheticFields.map(key => config.parts[key].find(part => part.id === settings[key]));
+    const coding = gene.strand === '-' ? reverseComplement(refCds) : refCds;
+    if (promoter.id !== 'native') {
+      assert.deepEqual(configured.retained, gene.features.CDS);
+      assert.equal(strandSequence, promoter.sequence + utr5.sequence + adapter.sequence + coding + utr3.sequence);
+    }
+    assert.equal(fastaDna(result.fasta).length, configured.bp);
+    assert.equal(result.mapping.at(-1)[2], configured.bp);
+    assert.equal(result.bed.some(row => row[3] === `Start_adapter_${settings.adapter}`), settings.adapter !== 'none');
+  }
+}
+const files = await exportRun('synthetic', run, dashboard.sources, {
+  GART: {parts: {promoter: 'SCP1', adapter: 'none', utr3: 'spA49'}},
+}, loadGene, readReference, {synthetic: config, seed: 'synthetic-regression'});
+const manifest = JSON.parse(files['manifest.json']);
+const gart = manifest.sequences.find(row => row.gene === 'GART');
+assert.equal(gart.synthetic_parts.selections.promoter.id, 'SCP1');
+assert(gart.watermark.cds.translation_preserved);
+assert.equal(manifest.sequences.length, 6);
+console.log('Verified the stats for 82 isoforms, default promoter choices, strand-aware component assembly and watermarked Synthetic export.');

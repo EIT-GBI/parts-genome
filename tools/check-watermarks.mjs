@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {withCoreIntrons, withCoreRunTotals} from '../assets/core-introns.mjs';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
+import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {watermarkGene} from '../assets/watermark.mjs';
 
 const root = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
-const data = withCoreRunTotals(await json('dashboard.json'));
+const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
+const data = withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic);
 const loadGene = async (symbol, accession) => accession
   ? withCoreIntrons((await json(`genes/${symbol}/${accession}.json`)).row) : data.genes[symbol];
 const referenceFiles = new Map();
@@ -22,10 +24,10 @@ const tags = new Set();
 const markedSequences = new Set();
 let records = 0;
 for (const [name, run] of Object.entries(data.runs)) {
-  const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference);
-  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026'});
-  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026'});
-  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027'});
+  const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference, {synthetic});
+  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
+  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
+  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027', synthetic});
   assert.deepEqual(marked, repeated);
   assert.notEqual(marked[`${name}.fa`], changed[`${name}.fa`]);
   assert.equal(baseline[`${name}.mapping.tsv`], marked[`${name}.mapping.tsv`]);
