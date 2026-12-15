@@ -1,4 +1,4 @@
-import {syntheticDesign} from './synthetic.mjs?v=synthetic-parts';
+import {syntheticDesign} from './synthetic.mjs?v=synthetic-cassette';
 import {watermarkGene, watermarkVersion} from './watermark.mjs';
 
 export function mergeSpans(spans) {
@@ -97,7 +97,7 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
 
 const compareText = (a, b) => a < b ? -1 : Number(a > b);
 
-function assemblyComponents(design) {
+export function assemblyComponents(design) {
   const anchors = Object.keys(design.events).map(Number).sort((a, b) => a - b);
   const components = [];
   const inserted = new Set();

@@ -68,6 +68,7 @@ td.design:hover, td.design.active { background: #e2edf9; }
 .segment-bp { display: block; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .segment-body { display: block; width: 100%; height: 27px; background: var(--segment-color); border: 1px solid #73808a; padding: 0 13px; font: inherit; color: #17232e; white-space: nowrap; }
 .segment-cell[data-category="flank"] .segment-body { border-color: rgba(108, 124, 143, .45); }
+.segment-cell[data-category="synthetic"] .segment-body { border-color: #8562a0; padding-inline: 4px; }
 .segment-cell.active .segment-body { outline: 2px solid #0645a3; outline-offset: -2px; }
 .segment-handle { position: absolute; bottom: 0; width: 13px; height: 27px; border: 0; padding: 0; background: #fff8; color: #243447; font: bold 12px Arial, sans-serif; cursor: ew-resize; touch-action: none; user-select: none; opacity: 0; }
 .segment-handle[data-edge="left"] { left: 0; }

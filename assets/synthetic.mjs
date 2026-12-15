@@ -49,6 +49,7 @@ export function syntheticDesign(gene, config, overrides) {
     return {
       kind: 'synthetic', gene: gene.gene, transcript: gene.transcript, strand: gene.strand,
       annotation: `${annotations[field]} ${part.id}`, sequence, source: part.source ?? null,
+      field, partId: part.id, partName: part.name,
       source_start: anchor, source_end: anchor, order: [order, gene.gene, index],
     };
   })]));

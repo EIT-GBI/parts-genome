@@ -10,7 +10,7 @@ Core groups consecutive retained exons into blocks under 1,000 bp using the smal
 
 ## Synthetic elements and gene statistics
 
-Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The dashboard shows the selected parts and assembles them in the correct strand orientation. The FASTA, BED, mapping TSV and manifest reflect the same selections.
+Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The retained segment strip shows the selected parts in FASTA order with their lengths in bp. The FASTA, BED, mapping TSV and manifest reflect the same selections.
 
 The default compares endogenous HAP‑1 TPM by order of magnitude. SOD1 and GART default to the 500 bp human PGK1 upstream fragment because their TPM values and PGK1’s are in the hundreds. The other four genes default to their native promoter. Endogenous TPM is a selection proxy. Cassette TPM remains unmeasured. The gene stats table uses the port 8064 headers and fitness ranks from the same 216-gene region. The RNA score follows the selected isoform. [HAP‑1 controls](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111272) · [PGK1 MANE Select transcript](https://genome.ucsc.edu/cgi-bin/hgc?db=hg38&g=mane&c=chrX&i=ENST00000373316.5&o=78104247&t=78129295)
 

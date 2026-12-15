@@ -1,6 +1,6 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-parts';
-import {assembleGene, exportRun, refineDesign} from './design.mjs?v=synthetic-parts';
-import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-parts';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-cassette';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=synthetic-cassette';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-cassette';
 import {partitionSegments} from './segments.mjs';
 import {zipFiles} from './zip.mjs';
 
@@ -25,6 +25,7 @@ const segmentColors = {
   exon: '#cedbea',
   intron: '#c3c8d0',
   flank: 'rgba(108, 124, 143, 0.25)',
+  synthetic: '#e4d6ef',
 };
 let plotlyPromise;
 let activeRun;
@@ -74,7 +75,7 @@ function sameLabelBoundary(left, right) {
 }
 
 function annotatedSegments() {
-  const insertions = new Set(Object.keys(baseline().events).map(Number));
+  const insertions = new Set(Object.keys(currentDesign().events).map(Number));
   const segments = partitionSegments(retained(), geneRow().features, activeRun.run.strategy, insertions);
   for (let index = 1; index < segments.length; index++) {
     const left = segments[index - 1], right = segments[index];
@@ -191,6 +192,7 @@ function showSegmentSelection() {
     ? `${selectedSegment.description} · chr21:${coordinateRange(selectedSegment.start, selectedSegment.end)}` : '';
   $('segment-boundaries').textContent = boundaryNotes(selectedSegment).join('\n');
   for (const tile of $('retained-segments').children) {
+    if (tile.dataset.category === 'synthetic') continue;
     const active = Number(tile.dataset.start) === selectedSegment?.start && Number(tile.dataset.end) === selectedSegment?.end;
     tile.classList.toggle('active', active);
     tile.querySelector('.segment-body').setAttribute('aria-pressed', String(active));
@@ -243,9 +245,20 @@ function dragEdge(event, segment, edge, tile, count) {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, finish, options);
 }
 
+const syntheticSegmentLabels = {promoter: 'Promoter', utr5: '5′ UTR', adapter: 'Start adapter', utr3: '3′ processing'};
+
+function cassetteSegments() {
+  const native = annotatedSegments();
+  if (activeRun.run.strategy !== 'synthetic') return native;
+  const inserted = assemblyComponents(currentDesign()).filter(part => part.event).map(part => ({
+    category: 'synthetic', start: part.sourceStart, end: part.sourceEnd, insertion: part,
+  }));
+  return [...inserted, ...native].sort((a, b) => a.start - b.start);
+}
+
 function renderSegments() {
   const track = $('retained-segments');
-  const segments = annotatedSegments();
+  const segments = cassetteSegments();
   const previous = selectedSegment;
   selectedSegment = previous && segments.find(segment => segment.category === previous.category &&
     segment.start < previous.end && previous.start < segment.end);
@@ -263,6 +276,22 @@ function renderSegments() {
     const control = document.createElement('button');
     control.type = 'button';
     control.className = 'segment-body';
+    if (segment.insertion) {
+      const {start, end, event} = segment.insertion;
+      count.textContent = `${format.format(end - start)} bp`;
+      control.textContent = event.field === 'adapter' ? event.partName : event.partId;
+      const label = `${syntheticSegmentLabels[event.field]} · ${event.partName} · ${count.textContent}`;
+      control.title = `${label} · Cassette bp ${coordinateRange(start, end)}`;
+      control.setAttribute('aria-label', label);
+      control.addEventListener('click', () => {
+        if (busy) return;
+        selectedSegment = undefined;
+        showSegmentSelection();
+        [...syntheticControls].find(select => select.dataset.syntheticPart === event.field)?.focus();
+      });
+      tile.append(count, control);
+      return tile;
+    }
     control.textContent = segment.label === 'rE2G enhancer' ? 'Enhancer' : segment.label;
     const label = `${segment.description} · ${count.textContent} · chr21:${coordinateRange(segment.start, segment.end)}`;
     const notes = boundaryNotes(segment);
@@ -696,7 +725,7 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && geneDraft()) {
     event.preventDefault();
     undoEdit();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && event.target.closest('.segment-body')) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && event.target.closest('.segment-cell:not([data-category="synthetic"]) .segment-body')) {
     event.preventDefault();
     deleteSegment();
   }
