@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {withCoreIntrons, withCoreRunTotals} from '../assets/core-introns.mjs';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
 import {watermarkGene} from '../assets/watermark.mjs';
 
 const root = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
-const data = await json('dashboard.json');
+const data = withCoreRunTotals(await json('dashboard.json'));
 const loadGene = async (symbol, accession) => accession
-  ? (await json(`genes/${symbol}/${accession}.json`)).row : data.genes[symbol];
+  ? withCoreIntrons((await json(`genes/${symbol}/${accession}.json`)).row) : data.genes[symbol];
 const referenceFiles = new Map();
 async function readReference(start, end) {
   const chunk = data.reference.find(part => part.start <= start && end <= part.end);

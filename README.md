@@ -4,6 +4,10 @@ Chromosome 21 minimisation designs for the 27 coding genes with HAP‑1 Toronto 
 
 The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes the K562 ATAC peak annotations.
 
+## Core exon junctions
+
+When Core joins retained exons into a block longer than 1,000 bp, each junction keeps up to 50 bp from each adjacent native intron end. If the two flanks overlap, Core retains the entire intron. The rule follows the selected RefSeq isoform and preserves the annotated exon sequence.
+
 ## Sequence watermarking
 
 Open a design, enter a seed, and select **Add watermark**. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Purple marks identify tagged blocks and sites. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.

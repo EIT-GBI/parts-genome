@@ -1,3 +1,5 @@
+import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs';
+
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
 
@@ -15,7 +17,11 @@ function load(path, format = 'json') {
   return assets.get(path);
 }
 
-export const loadDashboard = () => load('dashboard.json');
+let dashboard;
+export const loadDashboard = () => dashboard ??= load('dashboard.json').then(withCoreRunTotals).catch(error => {
+  dashboard = undefined;
+  throw error;
+});
 
 function transcriptAsset(gene, transcript) {
   return load(`genes/${encodeURIComponent(gene)}/${encodeURIComponent(transcript)}.json`);
@@ -29,7 +35,7 @@ export async function loadGene(gene, transcript) {
   if (!isoforms[gene].options.some(option => option.transcript === transcript)) {
     throw new Error(`Choose a ranked coding RefSeq transcript for ${gene}.`);
   }
-  return (await transcriptAsset(gene, transcript)).row;
+  return withCoreIntrons((await transcriptAsset(gene, transcript)).row);
 }
 
 export async function loadTracks(gene, strategy, transcript) {
