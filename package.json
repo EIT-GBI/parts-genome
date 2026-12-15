@@ -1,0 +1,11 @@
+{
+  "name": "parts-genome",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

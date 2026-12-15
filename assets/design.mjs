@@ -1,0 +1,187 @@
+export function mergeSpans(spans) {
+  const result = [];
+  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    if (end <= start) continue;
+    const last = result.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else result.push([start, end]);
+  }
+  return result;
+}
+
+const clipped = (spans, start, end) => mergeSpans(spans.map(([a, b]) => [Math.max(a, start), Math.min(b, end)]));
+const lengthOf = spans => spans.reduce((total, [a, b]) => total + b - a, 0);
+
+function trimUtr3(retained, gene, bounds, bp) {
+  const utr = gene.features['3′ UTR'];
+  if (!utr.length || !Number.isInteger(bp) || bp < 0 || bp > lengthOf(utr)) {
+    throw new Error('Choose a retained 3′ UTR length within the annotated transcript.');
+  }
+  const [low, high] = bounds;
+  const starts = [low, ...utr.map(([, end]) => end)];
+  const ends = [...utr.map(([start]) => start), high];
+  const outside = starts.flatMap((start, index) => clipped(retained, start, ends[index]));
+  const minus = gene.strand === '-';
+  for (const [start, end] of minus ? [...utr].reverse() : utr) {
+    const keep = Math.min(bp, end - start);
+    if (!keep) break;
+    outside.push(minus ? [end - keep, end] : [start, start + keep]);
+    bp -= keep;
+  }
+  return mergeSpans(outside);
+}
+
+function counts(design) {
+  const native = lengthOf(design.retained);
+  const added = Object.values(design.events).flat().reduce((total, event) => total + event.sequence.length, 0);
+  return {native_bp: native, added_bp: added, bp: native + added, intervals: design.retained.length};
+}
+
+export function refineDesign(gene, strategy, edits) {
+  const design = gene.designs[strategy];
+  if (!design) throw new Error('This gene is outside the selected strategy.');
+  if (!Array.isArray(edits) || edits.length > 200) throw new Error('Submit up to 200 interval changes.');
+  if (strategy === 'native' && edits.length) throw new Error('Native uses the full contiguous reference locus.');
+  let retained = design.retained;
+  const [low, high] = design.bounds;
+
+  function interval(start, end) {
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start <= low || end < start || end > high) {
+      throw new Error('Choose an interval within the selected locus.');
+    }
+    return [start - 1, end];
+  }
+
+  for (const edit of edits) {
+    if (!edit || typeof edit !== 'object') throw new Error('Choose an interval and an action.');
+    if (edit.action === 'utr3') {
+      if (strategy !== 'core') throw new Error('3′ UTR cutoff adjustment is available for Core.');
+      retained = trimUtr3(retained, gene, design.bounds, edit.bp);
+      continue;
+    }
+    const [start, end] = interval(edit.start, edit.end);
+    switch (edit.action) {
+      case 'retain':
+        retained = mergeSpans([...retained, [start, end]]);
+        break;
+      case 'remove':
+        retained = mergeSpans([...clipped(retained, low, start), ...clipped(retained, end, high)]);
+        break;
+      case 'resize': {
+        const [fromStart, fromEnd] = interval(edit.from_start, edit.from_end);
+        if (!retained.some(([a, b]) => a <= fromStart && fromEnd <= b)) {
+          throw new Error('The original segment must be fully retained before resizing.');
+        }
+        if (start >= fromEnd || fromStart >= end) {
+          throw new Error('The resized interval must overlap the original segment.');
+        }
+        retained = mergeSpans([...clipped(retained, low, fromStart), [start, end], ...clipped(retained, fromEnd, high)]);
+        break;
+      }
+      default:
+        throw new Error('Choose Retain, Remove or Resize segment.');
+    }
+  }
+
+  if (!retained.length) throw new Error('Keep at least one native base in the draft.');
+  for (const anchor of Object.keys(design.events).map(Number)) {
+    if (!retained.some(([a, b]) => a <= anchor && anchor <= b)) {
+      throw new Error(`Keep native sequence next to the synthetic insertion at hg38 boundary ${anchor.toLocaleString('en-GB')}.`);
+    }
+  }
+  const updated = {...design, retained};
+  return {...updated, ...counts(updated)};
+}
+
+const compareText = (a, b) => a < b ? -1 : Number(a > b);
+
+function assemblyComponents(design) {
+  const anchors = Object.keys(design.events).map(Number).sort((a, b) => a - b);
+  const components = [];
+  const inserted = new Set();
+  let offset = 0;
+
+  function append(kind, sourceStart, sourceEnd, event) {
+    const length = event ? event.sequence.length : sourceEnd - sourceStart;
+    if (!length) return;
+    components.push({kind, sourceStart, sourceEnd, start: offset, end: offset + length, event});
+    offset += length;
+  }
+
+  for (const [start, end] of design.retained) {
+    let cursor = start;
+    for (const anchor of anchors) {
+      if (anchor < cursor || anchor > end || inserted.has(anchor)) continue;
+      append('native', cursor, anchor);
+      const events = [...design.events[anchor]].sort((a, b) =>
+        a.order[0] - b.order[0] || compareText(a.order[1], b.order[1]) || a.order[2] - b.order[2]);
+      for (const event of events) append('synthetic', anchor, anchor, event);
+      inserted.add(anchor);
+      cursor = anchor;
+    }
+    append('native', cursor, end);
+  }
+  if (inserted.size !== anchors.length) throw new Error('A synthetic insertion lies outside the retained sequence.');
+  return components;
+}
+
+async function sha256(value) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function assembleGene(gene, strategy, design, readReference) {
+  const contig = `${gene.gene}_${strategy}`;
+  const dna = [], bed = [], mapping = [];
+  for (const {kind, sourceStart, sourceEnd, start, end, event} of assemblyComponents(design)) {
+    const label = event?.annotation ?? 'Retained reference';
+    mapping.push([contig, start, end, kind, 'chr21', sourceStart, sourceEnd, label]);
+    bed.push([contig, start, end, label.replaceAll(' ', '_'), 0, gene.strand]);
+    if (event) {
+      dna.push(event.sequence);
+      continue;
+    }
+    dna.push((await readReference(sourceStart, sourceEnd)).toUpperCase());
+    for (const [annotation, spans] of Object.entries(gene.features)) {
+      if (annotation === 'ATAC' && strategy !== 'inclusive') continue;
+      for (const [a, b] of clipped(spans, sourceStart, sourceEnd)) {
+        bed.push([contig, start + a - sourceStart, start + b - sourceStart, annotation.replaceAll(' ', '_'), 0, gene.strand]);
+      }
+    }
+  }
+  const sequence = dna.join('');
+  if (sequence.length !== design.bp || /[^ACGTN]/.test(sequence)) throw new Error(`${contig} failed sequence validation.`);
+  const lines = sequence.match(/.{1,80}/g) ?? [];
+  const fasta = `>${contig} transcript=${gene.transcript} hg38_strand=${gene.strand} orientation=reference-forward\n${lines.join('\n')}\n`;
+  const manifest = {
+    contig, gene: gene.gene, transcript: gene.transcript, strategy, strand: gene.strand,
+    retained: design.retained, toronto_score: gene.fitness, ambiguous_bp: (sequence.match(/N/g) ?? []).length,
+    sha256: await sha256(sequence), ...counts(design),
+  };
+  bed.sort((a, b) => a[1] - b[1] || a[2] - b[2] || compareText(a[3], b[3]));
+  return {fasta, bed, mapping, manifest};
+}
+
+const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
+
+export async function exportRun(name, run, sources, choices, loadGene, readReference) {
+  const genes = await Promise.all(run.genes.map(async symbol => {
+    const {transcript, edits = []} = choices[symbol] ?? {};
+    const gene = await loadGene(symbol, transcript);
+    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits), readReference);
+  }));
+  const manifestSources = {...sources};
+  if (run.strategy !== 'inclusive') delete manifestSources.atac;
+  const manifest = {
+    sequences: genes.map(gene => gene.manifest), edits: choices, sources: manifestSources,
+    coordinates: 'BED and mapping intervals are zero-based, half-open. Genomic interval edits are 1-based, inclusive.',
+    orientation: 'hg38 reference forward. Each FASTA record contains one gene design.',
+  };
+  const columns = ['contig','start','end','kind','hg38_chrom','hg38_start','hg38_end','annotation'];
+  return {
+    [`${name}.fa`]: genes.map(gene => gene.fasta).join(''),
+    [`${name}.bed`]: tsv(genes.flatMap(gene => gene.bed)),
+    [`${name}.mapping.tsv`]: tsv([columns,...genes.flatMap(gene => gene.mapping)]),
+    'manifest.json': JSON.stringify(manifest, null, 2) + '\n',
+  };
+}

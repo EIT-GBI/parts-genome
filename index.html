@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chromosome 21 strategy designs</title>
+  <link rel="stylesheet" href="./assets/style.css?v=10">
+  <script type="module" src="./assets/workbench.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Chromosome 21 strategy designs</h1>
+    <nav aria-label="Dashboard downloads">
+      <a download href="./downloads/genes.csv">Gene list CSV</a>
+      <a download href="./downloads/all.zip">Download all 7 designs</a>
+    </nav>
+  </header>
+  <main>
+    <table id="design-matrix" aria-label="Designs by strategy and gene count">
+      <thead>
+        <tr>
+          <th scope="col">Strategy</th>
+          <th scope="col">3 genes</th>
+          <th scope="col">6 genes</th>
+          <th scope="col">27 genes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><strong>Native</strong><small>Entire original hg38 locus</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="native">
+            <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, 6 genes, 1,002,971 bp">1,002,971 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/native.zip" aria-label="Native, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>MiniECv3</strong><small>Akase intron-shortening rules</small></th>
+          <td class="design" data-run="miniec-v3">
+            <button type="button" class="design-trigger" data-design="miniec-v3" aria-controls="refinement" aria-expanded="false" aria-label="MiniECv3, 3 genes, 31,603 bp">31,603 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/miniec-v3.zip" aria-label="MiniECv3, 3 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+          <td class="empty"></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Inclusive</strong><small>Maximal minimal plus K562 ATAC-seq peaks</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="inclusive">
+            <button type="button" class="design-trigger" data-design="inclusive" aria-controls="refinement" aria-expanded="false" aria-label="Inclusive, 6 genes, 154,672 bp">154,672 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/inclusive.zip" aria-label="Inclusive, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Regulatory-aware</strong><small>Maximal minimal</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="regulatory-aware">
+            <button type="button" class="design-trigger" data-design="regulatory-aware" aria-controls="refinement" aria-expanded="false" aria-label="Regulatory-aware, 6 genes, 66,009 bp">66,009 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/regulatory-aware.zip" aria-label="Regulatory-aware, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Core</strong><small>Minimal minimal</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="core-six">
+            <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 23,607 bp">23,607 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/core-six.zip" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="design" data-run="core-27">
+            <button type="button" class="design-trigger" data-design="core-27" aria-controls="refinement" aria-expanded="false" aria-label="Core, 27 genes, 120,211 bp">120,211 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/core-27.zip" aria-label="Core, 27 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>Synthetic</strong><small>Minimal synthetic</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="synthetic">
+            <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 19,059 bp">19,059 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/synthetic.zip" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+        </tr>
+      </tbody>
+    </table>
+    <section id="refinement" aria-labelledby="draft-title" hidden>
+      <div class="draft-bar">
+        <h2 id="draft-title"></h2>
+        <button type="button" id="close-draft" class="edit-link">Close</button>
+      </div>
+      <div id="run-locus" class="locus-schematic" aria-label="Design locus schematic"></div>
+      <div id="run-genes" class="gene-links" role="group" aria-label="Genes in the design"></div>
+      <section class="gene-inspection" aria-labelledby="gene-title">
+        <div class="gene-heading controls">
+          <h3 id="gene-title"></h3>
+          <label title="HAP-1 RNA score: exon–RNA overlap × fraction of exons with positive coverage">RefSeq isoform <select id="isoform" disabled></select></label>
+        </div>
+        <div class="segment-header"><strong>Retained segments</strong><span id="segment-selection" class="muted"></span></div>
+        <div id="retained-segments" class="segment-strip" role="group" aria-label="Retained segments in hg38 order"></div>
+        <p id="segment-boundaries" class="muted" role="status"></p>
+        <div class="controls segment-actions">
+          <div id="edit-actions" class="controls">
+            <button id="delete-segment" type="button" disabled>Delete segment</button>
+            <button id="undo" type="button" title="Ctrl+Z or ⌘Z" disabled>Undo</button>
+          </div>
+          <button id="export-draft" type="button" disabled>Download draft run</button>
+        </div>
+        <p id="draft-info" class="muted"></p>
+        <p id="action-status" role="status"></p>
+        <div id="utr3-tools" class="controls utr3-tools" hidden>
+          <button id="utr3-zoom" type="button" aria-pressed="false">Zoom to 3′ UTR</button>
+          <div id="utr3-edit" class="controls" hidden>
+            <label>Retained 3′ UTR <input id="utr3-bp" type="range" min="0" step="1"></label>
+            <output id="utr3-length" for="utr3-bp"></output>
+            <button id="utr3-fwhm" type="button">Use FWHM cut</button>
+          </div>
+          <span id="utr3-evidence" class="muted"></span>
+        </div>
+        <p id="track-status" role="status"></p>
+        <div id="gene-tracks" hidden></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
