@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
+import {partitionSegments} from '../assets/segments.mjs';
 import {syntheticDefaults, syntheticDesign, syntheticFields, withSyntheticRunTotals} from '../assets/synthetic.mjs';
 
 const directory = new URL('../data/', import.meta.url);
@@ -41,6 +42,13 @@ for (const symbol of run.genes) {
     const baseline = syntheticDesign(gene, config, {promoter: 'native'});
     assert.deepEqual(baseline.retained, gene.designs.synthetic.retained);
     assert.equal(baseline.bp, gene.designs.synthetic.bp);
+    assert.equal(baseline.synthetic_parts.selections.promoter.bp, 500);
+    const [start] = baseline.nativePromoterSpans[0];
+    const trimmed = refineDesign(gene, 'synthetic', [{action: 'remove', start: start + 1, end: start + 25}], baseline);
+    assert.equal(trimmed.synthetic_parts.selections.promoter.bp, 475);
+    const promoter = partitionSegments(trimmed.retained, gene.features, 'synthetic', new Set(), trimmed.nativePromoterSpans)
+      .filter(segment => segment.category === 'native-promoter');
+    assert.equal(promoter.reduce((bp, segment) => bp + segment.end - segment.start, 0), 475);
     const original = await assembleGene(gene, 'synthetic', gene.designs.synthetic, readReference);
     const copied = await assembleGene(gene, 'synthetic', baseline, readReference);
     assert.equal(original.fasta, copied.fasta);

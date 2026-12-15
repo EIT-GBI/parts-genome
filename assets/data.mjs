@@ -1,5 +1,5 @@
 import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
-import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-cassette';
+import {withSyntheticRunTotals} from './synthetic.mjs?v=native-promoter-bp';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();

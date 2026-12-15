@@ -1,7 +1,7 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-cassette';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=synthetic-cassette';
-import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-cassette';
-import {partitionSegments} from './segments.mjs';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=native-promoter-bp';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=native-promoter-bp';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=native-promoter-bp';
+import {partitionSegments} from './segments.mjs?v=native-promoter-bp';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
@@ -26,6 +26,7 @@ const segmentColors = {
   intron: '#c3c8d0',
   flank: 'rgba(108, 124, 143, 0.25)',
   synthetic: '#e4d6ef',
+  'native-promoter': '#f1cb83',
 };
 let plotlyPromise;
 let activeRun;
@@ -75,8 +76,11 @@ function sameLabelBoundary(left, right) {
 }
 
 function annotatedSegments() {
-  const insertions = new Set(Object.keys(currentDesign().events).map(Number));
-  const segments = partitionSegments(retained(), geneRow().features, activeRun.run.strategy, insertions);
+  const design = currentDesign();
+  const insertions = new Set(Object.keys(design.events).map(Number));
+  const promoter = design.synthetic_parts?.selections.promoter;
+  const nativePromoterSpans = promoter?.id === 'native' ? design.nativePromoterSpans : [];
+  const segments = partitionSegments(design.retained, geneRow().features, activeRun.run.strategy, insertions, nativePromoterSpans);
   for (let index = 1; index < segments.length; index++) {
     const left = segments[index - 1], right = segments[index];
     const reason = left.end === right.start && insertions.has(right.start)
@@ -292,7 +296,8 @@ function renderSegments() {
       tile.append(count, control);
       return tile;
     }
-    control.textContent = segment.label === 'rE2G enhancer' ? 'Enhancer' : segment.label;
+    if (segment.category === 'native-promoter') control.textContent = 'Promoter';
+    else control.textContent = segment.label === 'rE2G enhancer' ? 'Enhancer' : segment.label;
     const label = `${segment.description} · ${count.textContent} · chr21:${coordinateRange(segment.start, segment.end)}`;
     const notes = boundaryNotes(segment);
     const marks = activeMarkers().filter(marker => segment.start <= marker.hg38Start && marker.hg38End <= segment.end);
@@ -514,12 +519,18 @@ function renderSyntheticControls() {
   $('synthetic-elements').hidden = hidden;
   if (hidden) return;
   const {parts} = activeRun.data.syntheticConfig;
-  const {selections, promoter_default: defaultPromoter, guidance} = currentDesign().synthetic_parts;
+  const design = currentDesign();
+  const {selections, promoter_default: defaultPromoter, guidance} = design.synthetic_parts;
   for (const control of syntheticControls) {
     const field = control.dataset.syntheticPart;
     if (!control.options.length) {
       control.replaceChildren(...parts[field].map(part => new Option(
         part.bp ? `${part.name} · ${part.bp} bp` : part.name, part.id)));
+    }
+    if (field === 'promoter') {
+      const bp = selections.promoter.id === 'native' ? selections.promoter.bp
+        : design.nativePromoterSpans.reduce((total, [start, end]) => total + end - start, 0);
+      control.querySelector('option[value="native"]').text = `Native · ${format.format(bp)} bp`;
     }
     control.value = selections[field].id;
     control.disabled = busy;

@@ -1,4 +1,4 @@
-import {syntheticDesign} from './synthetic.mjs?v=synthetic-cassette';
+import {syntheticDesign} from './synthetic.mjs?v=native-promoter-bp';
 import {watermarkGene, watermarkVersion} from './watermark.mjs';
 
 export function mergeSpans(spans) {
@@ -92,6 +92,11 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
     }
   }
   const updated = {...design, retained};
+  if (edits.length && design.synthetic_parts?.selections.promoter.id === 'native') {
+    const {selections} = design.synthetic_parts;
+    const bp = lengthOf(design.nativePromoterSpans.flatMap(([start, end]) => clipped(retained, start, end)));
+    updated.synthetic_parts = {...design.synthetic_parts, selections: {...selections, promoter: {...selections.promoter, bp}}};
+  }
   return {...updated, ...counts(updated)};
 }
 

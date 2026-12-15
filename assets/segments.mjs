@@ -1,8 +1,9 @@
-export function partitionSegments(intervals, features, strategy, insertions = new Set()) {
+export function partitionSegments(intervals, features, strategy, insertions = new Set(), nativePromoterSpans = []) {
   const exons = features.Exon;
   const introns = exons.slice(1).map(([start], index) => [exons[index][1], start]);
   const atac = strategy === 'inclusive' ? features.ATAC : [];
   const annotations = [
+    ['native-promoter', 'Native promoter', nativePromoterSpans],
     ['cds', 'CDS', features.CDS], ['utr5', '5′ UTR', features['5′ UTR']],
     ['utr3', '3′ UTR', features['3′ UTR']], ['pls', 'PLS', features.Promoter],
     ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'ATAC peak', atac],
@@ -24,7 +25,7 @@ export function partitionSegments(intervals, features, strategy, insertions = ne
       const a = ordered[index - 1], b = ordered[index];
       const active = overlaps.filter(([, , spans]) => spans.some(([left, right]) => left <= a && b <= right));
       const [category, label] = active[0] || ['flank', 'Flank'];
-      const annotations = active.map(([, name]) => name);
+      const annotations = category === 'native-promoter' ? [label] : active.map(([, name]) => name);
       const description = annotations.join(', ') || label;
       const previous = segments.at(-1);
       if (previous?.end === a && previous.description === description && !insertions.has(a)) previous.end = b;

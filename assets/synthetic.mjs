@@ -41,6 +41,10 @@ export function syntheticDesign(gene, config, overrides) {
   const minus = gene.strand === '-';
   const low = cds[0][0];
   const high = cds.at(-1)[1];
+  const nativePromoterSpans = stock.retained.flatMap(([start, end]) => {
+    const span = minus ? [Math.max(start, high), end] : [start, Math.min(end, low)];
+    return span[0] < span[1] ? [span] : [];
+  });
   const front = ['promoter', 'utr5', 'adapter'].filter(field => chosen[field].sequence);
   const groups = minus ? [[low, 1, ['utr3']], [high, 0, front.reverse()]] : [[low, 1, front], [high, 0, ['utr3']]];
   const events = Object.fromEntries(groups.map(([anchor, order, fields]) => [anchor, fields.map((field, index) => {
@@ -55,12 +59,12 @@ export function syntheticDesign(gene, config, overrides) {
   })]));
   const selections = Object.fromEntries(syntheticFields.map(field => {
     const {id, name, bp, source, source_detail} = chosen[field];
-    return [field, {id, name, bp: bp ?? stock.native_bp - spanLength(cds), source, source_detail}];
+    return [field, {id, name, bp: bp ?? spanLength(nativePromoterSpans), source, source_detail}];
   }));
   const nativeBp = spanLength(retained);
   const addedBp = Object.values(events).flat().reduce((bp, event) => bp + event.sequence.length, 0);
   return {...stock, retained, events, protected: native ? stock.protected : cds, intervals: retained.length,
-    native_bp: nativeBp, added_bp: addedBp, bp: nativeBp + addedBp,
+    nativePromoterSpans, native_bp: nativeBp, added_bp: addedBp, bp: nativeBp + addedBp,
     synthetic_parts: {selections, promoter_default: defaults.promoter, guidance},
   };
 }
