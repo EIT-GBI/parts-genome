@@ -7,17 +7,28 @@ const annotations = {
   utr3: '3prime processing',
 };
 const spanLength = spans => spans.reduce((bp, [start, end]) => bp + end - start, 0);
+
+export function promoterCategory(tpm) {
+  if (!Number.isFinite(tpm) || tpm < 0) return null;
+  return tpm < 10 ? 'weak' : tpm <= 100 ? 'medium' : 'strong';
+}
+
 export function syntheticDefaults(gene, {parts, stats}) {
   const targetTpm = stats.genes[gene]?.tpm ?? null;
+  const category = promoterCategory(targetTpm);
+  const band = parts.promoterCategories[category];
+  const promoter = band?.default_promoter ?? 'native';
   return {
-    selection: {...parts.defaults, promoter: 'native'},
+    selection: {...parts.defaults, promoter},
     guidance: {
       target_tpm: targetTpm,
-      method: 'native_pending_measured_hap1_match',
-      evidence_policy: 'measured_literature_only',
-      matched_promoter: null,
+      target_category: category,
+      target_tpm_range: band?.target_tpm_range ?? null,
+      method: band ? 'literature_strength_category' : 'native_missing_tpm',
+      evidence_policy: 'qualitative_cross_cell_category_matching',
+      matched_promoter: band ? promoter : null,
       cassette_tpm: null,
-      reason: 'The reviewed literature provides relative promoter activities. A measured HAP1 cassette TPM match remains unavailable.',
+      reason: 'Qualitative literature strength categories are matched to gene TPM. The TPM ranges are design targets; cassette TPM remains unmeasured.',
     },
   };
 }
@@ -55,8 +66,9 @@ export function syntheticDesign(gene, config, overrides) {
     };
   })]));
   const selections = Object.fromEntries(syntheticFields.map(field => {
-    const {id, name, bp, source, source_detail, expression_evidence} = chosen[field];
-    return [field, {id, name, bp: bp ?? spanLength(nativePromoterSpans), source, source_detail, expression_evidence}];
+    const {id, name, bp, source, source_detail, expression_evidence, strength_category, category_basis} = chosen[field];
+    return [field, {id, name, bp: bp ?? spanLength(nativePromoterSpans), source, source_detail,
+      expression_evidence, strength_category, category_basis}];
   }));
   const nativeBp = spanLength(retained);
   const addedBp = Object.values(events).flat().reduce((bp, event) => bp + event.sequence.length, 0);

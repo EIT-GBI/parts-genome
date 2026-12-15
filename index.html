@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
   <link rel="stylesheet" href="./assets/style.css?v=14">
-  <script type="module" src="./assets/workbench.js?v=promoter-evidence"></script>
+  <script type="module" src="./assets/workbench.js?v=promoter-categories"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=promoter-evidence">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=promoter-categories">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -90,9 +90,9 @@
           <th scope="row"><strong>Synthetic</strong><small>Minimal synthetic</small></th>
           <td class="empty"></td>
           <td class="design" data-run="synthetic">
-            <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 19,059 bp">19,059 bp</button>
+            <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 16,657 bp">16,657 bp</button>
             <div class="design-links">
-              <a download href="./downloads/synthetic.zip?v=promoter-evidence" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/synthetic.zip?v=promoter-categories" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
           <td class="empty"></td>
@@ -137,9 +137,9 @@
         </div>
         <details id="promoter-evidence" hidden>
           <summary>Promoter evidence</summary>
-          <p class="muted">Native remains the default while a measured HAP1 TPM match is unavailable. Expression in the assembled cassette requires measurement.</p>
+          <p class="muted">Heuristic design categories: Weak 0–&lt;10 TPM · Medium 10–100 TPM · Strong &gt;100 TPM. Assignments use relative activity across cell types. Cassette TPM remains unmeasured.</p>
           <table aria-label="Published promoter evidence">
-            <thead><tr><th scope="col">Promoter</th><th scope="col">Length</th><th scope="col">Published activity and context</th><th scope="col">HAP1 cassette TPM</th></tr></thead>
+            <thead><tr><th scope="col">Promoter</th><th scope="col">Length</th><th scope="col">Design category</th><th scope="col">Published activity and context</th></tr></thead>
             <tbody id="promoter-evidence-rows"></tbody>
           </table>
         </details>

@@ -1,4 +1,4 @@
-import {syntheticDesign} from './synthetic.mjs?v=promoter-evidence';
+import {syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {watermarkGene, watermarkVersion} from './watermark.mjs';
 
 export function mergeSpans(spans) {
@@ -199,7 +199,8 @@ export async function exportRun(name, run, sources, choices, loadGene, readRefer
   if (run.strategy !== 'inclusive') delete manifestSources.atac;
   if (run.strategy === 'synthetic' && synthetic) {
     manifestSources.synthetic_parts = {hap1_tpm: synthetic.stats.hap1Source,
-      expression: 'HAP1 TPM describes the endogenous gene. Native is the fallback while a measured HAP1 cassette TPM match remains unavailable.',
+      expression: 'Gene TPM selects a qualitative promoter strength category. The category ranges are heuristic design targets; cassette TPM remains unmeasured.',
+      promoter_categories: synthetic.parts.promoterCategories,
       promoter_review: synthetic.parts.promoterReview};
   }
   const manifest = {

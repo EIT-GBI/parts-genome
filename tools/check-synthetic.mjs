@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
 import {partitionSegments} from '../assets/segments.mjs';
-import {syntheticDefaults, syntheticDesign, syntheticFields, withSyntheticRunTotals} from '../assets/synthetic.mjs';
+import {promoterCategory, syntheticDefaults, syntheticDesign, syntheticFields, withSyntheticRunTotals} from '../assets/synthetic.mjs';
 
 const directory = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, directory), 'utf8'));
@@ -33,15 +33,29 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
   }
 }
 
+const expectedDefaults = {
+  SOD1: ['JeT187', 'strong'], GART: ['JeT187', 'strong'],
+  YBEY: ['SCP1', 'medium'], CHAF1B: ['SCP1', 'medium'],
+  URB1: ['minP31', 'weak'], HLCS: ['minP31', 'weak'],
+};
+for (const [tpm, category] of [[0, 'weak'], [9.999, 'weak'], [10, 'medium'], [100, 'medium'], [100.001, 'strong'],
+  [null, null], [undefined, null], [-1, null], [Infinity, null], [NaN, null]]) {
+  assert.equal(promoterCategory(tpm), category);
+}
+assert.equal(syntheticDefaults('MISSING', config).selection.promoter, 'native');
+assert.equal(run.bp, 16657);
 for (const symbol of run.genes) {
   const {selection, guidance} = syntheticDefaults(symbol, config);
-  assert.equal(selection.promoter, 'native');
+  const [expectedPromoter, expectedCategory] = expectedDefaults[symbol];
+  assert.equal(selection.promoter, expectedPromoter);
   assert.equal(guidance.target_tpm, config.stats.genes[symbol].tpm);
-  assert.equal(guidance.evidence_policy, 'measured_literature_only');
-  assert.equal(guidance.matched_promoter, null);
+  assert.equal(guidance.evidence_policy, 'qualitative_cross_cell_category_matching');
+  assert.equal(guidance.matched_promoter, expectedPromoter);
+  assert.equal(guidance.target_category, expectedCategory);
   assert.equal(guidance.cassette_tpm, null);
   for (const {transcript} of snapshot.isoforms[symbol].options) {
     const gene = await loadGene(symbol, transcript);
+    assert.equal(syntheticDesign(gene, config).synthetic_parts.selections.promoter.id, expectedPromoter);
     const baseline = syntheticDesign(gene, config, {promoter: 'native'});
     assert.deepEqual(baseline.retained, gene.designs.synthetic.retained);
     assert.equal(baseline.bp, gene.designs.synthetic.bp);
@@ -58,11 +72,11 @@ for (const symbol of run.genes) {
   }
 }
 
-// Endogenous expression and obsolete reference annotations cannot establish a cassette match.
+// Category defaults remain stable when legacy PGK1 reference annotations are present.
 const misleadingProxy = structuredClone(config);
 misleadingProxy.parts.promoter.find(part => part.id === 'hPGK1').referenceGene = 'PGK1';
 misleadingProxy.stats.promoterReferenceTpm = {PGK1: config.stats.genes.SOD1.tpm};
-assert.equal(syntheticDefaults('SOD1', misleadingProxy).selection.promoter, 'native');
+assert.equal(syntheticDefaults('SOD1', misleadingProxy).selection.promoter, 'JeT187');
 for (const part of config.parts.promoter) {
   assert.equal(part.expression_evidence.hap1_cassette_tpm, null);
   assert(part.expression_evidence.sources.every(source => /^https:\/\//.test(source.url)));
@@ -96,8 +110,10 @@ const manifest = JSON.parse(files['manifest.json']);
 const gart = manifest.sequences.find(row => row.gene === 'GART');
 assert.equal(gart.synthetic_parts.selections.promoter.id, 'SCP1');
 assert.equal(gart.synthetic_parts.selections.promoter.expression_evidence.status, 'relative_activity_only');
-assert.equal(gart.synthetic_parts.guidance.matched_promoter, null);
+assert.equal(gart.synthetic_parts.selections.promoter.strength_category, 'medium');
+assert.equal(gart.synthetic_parts.promoter_default, 'JeT187');
+assert.equal(gart.synthetic_parts.guidance.matched_promoter, 'JeT187');
 assert(gart.watermark.cds.translation_preserved);
 assert.equal(manifest.sequences.length, 6);
-assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'measured_literature_only');
+assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'qualitative_cross_cell_category_matching');
 console.log('Verified the stats for 82 isoforms, default promoter choices, strand-aware component assembly and watermarked Synthetic export.');

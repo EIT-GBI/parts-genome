@@ -1,5 +1,5 @@
 import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
-import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-evidence';
+import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -20,7 +20,7 @@ function load(path, format = 'json') {
 
 let dashboard;
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json'), load('synthetic-parts.json?v=promoter-evidence'), load('gene-stats.json'),
+  load('dashboard.json'), load('synthetic-parts.json?v=promoter-categories'), load('gene-stats.json'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
   dashboard = undefined;
   throw error;

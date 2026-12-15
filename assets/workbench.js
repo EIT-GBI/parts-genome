@@ -1,7 +1,7 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=promoter-evidence';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-evidence';
-import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-evidence';
-import {partitionSegments} from './segments.mjs?v=promoter-evidence';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=promoter-categories';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
+import {partitionSegments} from './segments.mjs?v=promoter-categories';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
@@ -525,8 +525,11 @@ function renderSyntheticControls() {
   for (const control of syntheticControls) {
     const field = control.dataset.syntheticPart;
     if (!control.options.length) {
-      control.replaceChildren(...parts[field].map(part => new Option(
-        part.bp ? `${part.name} · ${part.bp} bp` : part.name, part.id)));
+      control.replaceChildren(...parts[field].map(part => {
+        const band = parts.promoterCategories[part.strength_category];
+        const name = part.bp ? `${part.name} · ${part.bp} bp` : part.name;
+        return new Option(band ? `${name} · ${band.label}` : name, part.id);
+      }));
     }
     if (field === 'promoter') {
       const bp = selections.promoter.id === 'native' ? selections.promoter.bp
@@ -539,14 +542,18 @@ function renderSyntheticControls() {
   }
   const info = $('promoter-guide');
   const target = Number.isFinite(guidance.target_tpm) ? `${guidance.target_tpm.toFixed(2)} TPM` : 'unavailable';
-  info.textContent = `HAP1 gene ${target} · Cassette TPM unmeasured`;
+  const targetBand = parts.promoterCategories[guidance.target_category];
+  const defaultName = parts.promoter.find(part => part.id === design.synthetic_parts.promoter_default).name;
+  info.textContent = targetBand ? `${target} → ${targetBand.label} · Default ${defaultName}` : `Gene TPM ${target} · Default Native`;
   info.title = guidance.reason;
   const nativeBp = [...syntheticControls].find(control => control.dataset.syntheticPart === 'promoter')
     .querySelector('option[value="native"]').text.replace('Native · ', '');
   $('promoter-evidence-rows').replaceChildren(...parts.promoter.map(part => {
     const row = document.createElement('tr');
     row.setAttribute('aria-selected', String(part.id === selections.promoter.id));
-    for (const value of [part.name, part.bp ? `${part.bp} bp` : nativeBp]) {
+    const band = parts.promoterCategories[part.strength_category];
+    const category = band ? `${band.label} (${band.target_tpm_range} TPM)` : part.id === 'native' ? 'Gene-specific' : 'Reference window';
+    for (const value of [part.name, part.bp ? `${part.bp} bp` : nativeBp, category]) {
       const cell = document.createElement('td');
       cell.textContent = value;
       row.append(cell);
@@ -563,9 +570,6 @@ function renderSyntheticControls() {
       cell.append(link, ' ');
     }
     row.append(cell);
-    const tpm = document.createElement('td');
-    tpm.textContent = 'Unmeasured';
-    row.append(tpm);
     return row;
   }));
 }

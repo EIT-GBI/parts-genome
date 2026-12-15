@@ -12,7 +12,7 @@ Core groups consecutive retained exons into blocks under 1,000 bp using the smal
 
 Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The retained segment strip shows the selected parts in FASTA order with their lengths in bp. The FASTA, BED, mapping TSV and manifest reflect the same selections.
 
-Promoter assignments use measured literature evidence. The reviewed sources provide relative reporter activity, with calibrated HAP1 cassette TPM remaining unavailable for these six genes. All six therefore default to Native. The gene's endogenous TPM is displayed separately from cassette expression. Each promoter option includes its assay context and source under **Promoter evidence**, and the export manifest carries the same evidence. [Evidence review](docs/promoter-evidence.md)
+Promoter defaults match gene TPM to three heuristic strength categories using relative activity across cell types. Weak (0–<10 TPM) uses minP, Medium (10–100 TPM) uses SCP1, and Strong (>100 TPM) uses the JeT variant. URB1 and HLCS default to minP; YBEY and CHAF1B to SCP1; SOD1 and GART to JeT. Native remains selectable. Category ranges are design targets, and cassette TPM remains unmeasured. Each promoter includes its assay context and source under **Promoter evidence**, and the export manifest carries the category and evidence. [Evidence review](docs/promoter-evidence.md)
 
 The 500 bp PGK1 option is a custom hg38 upstream window. Its exact-fragment activity remains unmeasured, and its label identifies it as **PGK1 upstream window**. Published hPGK constructs can be this long; the deposited p5E-hPGK insert is 516 bp. [Deposited hPGK](https://www.addgene.org/82579/)
 
