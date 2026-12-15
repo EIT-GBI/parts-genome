@@ -44,10 +44,11 @@ const geneRow = (gene = activeRun.gene) => selectedIsoforms.get(gene) || default
 const draftKey = gene => `${gene}/${geneRow(gene).transcript}`;
 const geneDraft = (gene = activeRun.gene) => draft().get(draftKey(gene));
 const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
-const baseline = (gene = activeRun.gene) => activeRun.run.strategy === 'synthetic'
+const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy === 'synthetic'
   ? syntheticDesign(geneRow(gene), activeRun.data.syntheticConfig, syntheticOverrides(gene))
-  : geneRow(gene).designs[activeRun.run.strategy];
-const currentDesign = (gene = activeRun.gene) => geneDraft(gene) ?? baseline(gene);
+  : geneRow(gene).designs[run.strategy];
+const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
+  drafts.get(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
 const watermarkSettings = name => watermarks.get(name) ?? {enabled: false, seed: '1'};
 const runHasChanges = (name, run) => watermarkSettings(name).enabled || run.genes.some(gene =>
@@ -327,10 +328,24 @@ function renderSegments() {
   return showSegmentSelection();
 }
 
+function renderStrategyTotals() {
+  const totals = new Map();
+  for (const control of designControls) {
+    const name = control.dataset.design;
+    const run = activeRun.data.runs[name];
+    const total = run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
+    const label = `${format.format(total)} bp`;
+    control.textContent = label;
+    control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${run.genes.length} genes, ${label}`);
+    totals.set(name, total);
+  }
+  return totals;
+}
+
 function renderDraft() {
   const design = currentDesign();
   const bp = design.bp;
-  const total = activeRun.run.genes.reduce((sum, gene) => sum + currentDesign(gene).bp, 0);
+  const total = renderStrategyTotals().get(activeRun.name);
   const native = activeRun.run.strategy === 'native';
   $('edit-actions').hidden = native;
   const scope = native
