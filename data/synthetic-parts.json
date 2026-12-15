@@ -2,16 +2,37 @@
   "promoter": [
     {
       "id": "native",
-      "name": "Native"
+      "name": "Native",
+      "expression_evidence": {
+        "status": "endogenous_expression_only",
+        "summary": "Retained upstream sequence from the selected gene. The gene statistics report endogenous HAP1 RNA-seq TPM. The shortened cassette has unmeasured expression.",
+        "sources": [
+          {
+            "label": "HAP1 RNA-seq",
+            "url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111272"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      }
     },
     {
       "id": "hPGK1",
-      "name": "hPGK1 upstream",
+      "name": "PGK1 upstream window",
       "sequence": "AGGAAACCAGGATTTTCCAAAAGGAGGTGGCATTTGCATTGATCCTGGTAGGGCAGCCTCGAATTCCACGGGGTTGGGGTTGCGCCTTTTCCAAGGCAGCCCTGGGTTTGCGCAGGGACGCGGCTGCTCTGGGCGTGGTTCCGGGAAACGCAGCGGCGCCGACCCTGGGTCTCGCACATTCTTCACGTCCGTTCGCAGCGTCACCCGGATCTTCGCCGCTACCCTTGTGGGCCCCCCGGCGACGCTTCCTGCTCCGCCCCTAAGTCGGGAAGGTTCCTTGCGGTTCGCGGCGTGCCGGACGTGACAAACGGAAGCCGCACGTCTCACTAGTACCCTCGCAGACGGACAGCGCCAGGGAGCAATGGCAGCGCGCCGACCGCGATGGGCTGTGGCCAATAGCGGCTGCTCAGCAGGGCGCGCCGAGAGCAGCGGCCGGGAAGGGGCGGTGCGGGAGGCGGGGTGTGGGGCGGTAGTGTGGGCCCTGTTCCTGCCCGCGCGGT",
       "bp": 500,
-      "referenceGene": "PGK1",
       "source": "https://api.genome.ucsc.edu/getData/sequence?genome=hg38;chrom=chrX;start=78103747;end=78104247",
-      "source_detail": "500 bp upstream of the MANE Select NM_000291.4 transcription start in hg38."
+      "source_detail": "Custom 500 bp window upstream of the MANE Select NM_000291.4 transcription start in hg38. Fragment activity remains unmeasured.",
+      "expression_evidence": {
+        "status": "sequence_window_only",
+        "summary": "Custom 500 bp hg38 upstream window with unmeasured fragment activity. A deposited hPGK construct uses 516 bp.",
+        "sources": [
+          {
+            "label": "Deposited hPGK",
+            "url": "https://www.addgene.org/82579/"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      }
     },
     {
       "id": "minP31",
@@ -21,7 +42,18 @@
       "source_detail": "GenBank regulatory promoter 78–108, 1-based inclusive; Promega minP.",
       "kind": "synthetic",
       "bp": 31,
-      "sha256": "5977f9aef86a07832d247e50b541a63609017e4dba124da25a0b652554bdec52"
+      "sha256": "5977f9aef86a07832d247e50b541a63609017e4dba124da25a0b652554bdec52",
+      "expression_evidence": {
+        "status": "relative_activity_only",
+        "summary": "Low basal reporter activity in the Promega pGL4 system. Used with upstream response elements for luciferase assays.",
+        "sources": [
+          {
+            "label": "Promega TM259",
+            "url": "https://worldwide.promega.com/-/media/files/resources/protocols/technical-manuals/0/pgl4-luciferase-reporter-vectors-protocol.pdf"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      }
     },
     {
       "id": "JeT187",
@@ -31,7 +63,22 @@
       "source_detail": "SEQ ID NO:8, 187-base JeT variant. Related JeT experimental paper: doi:10.1016/S0378-1119(02)00878-8.",
       "kind": "synthetic_chimeric",
       "bp": 187,
-      "sha256": "382731bebd65c29a3b61172ca00b9212f4b23499b2eaefb19378dbb33d9d6e13"
+      "sha256": "382731bebd65c29a3b61172ca00b9212f4b23499b2eaefb19378dbb33d9d6e13",
+      "expression_evidence": {
+        "status": "related_construct_measurements",
+        "summary": "Parent JeT and library variants were evaluated with GFP and SEAP reporters; the library spans about 10-fold activity. This 187 bp variant has a published sequence. Exact-fragment HAP1 calibration is unavailable.",
+        "sources": [
+          {
+            "label": "JeT study",
+            "url": "https://doi.org/10.1016/S0378-1119(02)00878-8"
+          },
+          {
+            "label": "187 bp sequence",
+            "url": "https://patents.google.com/patent/US10016514B2/en"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      }
     },
     {
       "id": "SCP1",
@@ -39,7 +86,22 @@
       "sequence": "GTACTTATATAAGGGGGTGGGGGCGCGTTCGTCCTCAGTCGCGATCGAACACTCGAGCCGAGCAGACGTGCCTACGGACCG",
       "bp": 81,
       "source": "https://doi.org/10.1093/nar/gkag1052",
-      "source_detail": "Super core promoter, pMZ313 in Table 1."
+      "source_detail": "Super core promoter, pMZ313 in Table 1.",
+      "expression_evidence": {
+        "status": "relative_activity_only",
+        "summary": "Strong synthetic core promoter. The sequence-matched 2026 study uses mKate2 fluorescence with an AHR:ARNT enhancer in HeLa, HaCaT and HEK293T cells.",
+        "sources": [
+          {
+            "label": "SCP1 study",
+            "url": "https://doi.org/10.1038/nmeth937"
+          },
+          {
+            "label": "Sequence and assay",
+            "url": "https://doi.org/10.1093/nar/gkag1052"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      }
     }
   ],
   "utr5": [
@@ -130,5 +192,25 @@
     "utr5": "UTR45",
     "adapter": "kozak6",
     "utr3": "SV40late222"
+  },
+  "promoterReview": {
+    "date": "2026-12-15",
+    "policy": "measured_literature_only",
+    "result": "A measured HAP1 cassette TPM match was unavailable for the six target genes in the reviewed sources. Native remains the fallback.",
+    "scope": "minP, JeT, SCP1, hPGK, constitutive promoter comparisons and the PARM synthetic promoter library",
+    "additional_sources": [
+      {
+        "label": "Constitutive promoter comparison",
+        "url": "https://doi.org/10.1371/journal.pone.0010611"
+      },
+      {
+        "label": "PARM measured promoter libraries",
+        "url": "https://doi.org/10.1038/s41586-025-10093-z"
+      },
+      {
+        "label": "GSE301246 measured data",
+        "url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE301246"
+      }
+    ]
   }
 }

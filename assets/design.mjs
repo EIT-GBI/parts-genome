@@ -1,4 +1,4 @@
-import {syntheticDesign} from './synthetic.mjs?v=native-promoter-bp';
+import {syntheticDesign} from './synthetic.mjs?v=promoter-evidence';
 import {watermarkGene, watermarkVersion} from './watermark.mjs';
 
 export function mergeSpans(spans) {
@@ -198,7 +198,9 @@ export async function exportRun(name, run, sources, choices, loadGene, readRefer
   const manifestSources = {...sources};
   if (run.strategy !== 'inclusive') delete manifestSources.atac;
   if (run.strategy === 'synthetic' && synthetic) {
-    manifestSources.synthetic_parts = {hap1_tpm: synthetic.stats.hap1Source, expression: 'Endogenous TPM guides the default promoter choice. Cassette TPM remains unmeasured.'};
+    manifestSources.synthetic_parts = {hap1_tpm: synthetic.stats.hap1Source,
+      expression: 'HAP1 TPM describes the endogenous gene. Native is the fallback while a measured HAP1 cassette TPM match remains unavailable.',
+      promoter_review: synthetic.parts.promoterReview};
   }
   const manifest = {
     sequences: genes.map(gene => gene.manifest), edits: choices, sources: manifestSources,

@@ -35,8 +35,11 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
 
 for (const symbol of run.genes) {
   const {selection, guidance} = syntheticDefaults(symbol, config);
-  assert.equal(selection.promoter, ['SOD1', 'GART'].includes(symbol) ? 'hPGK1' : 'native');
+  assert.equal(selection.promoter, 'native');
   assert.equal(guidance.target_tpm, config.stats.genes[symbol].tpm);
+  assert.equal(guidance.evidence_policy, 'measured_literature_only');
+  assert.equal(guidance.matched_promoter, null);
+  assert.equal(guidance.cassette_tpm, null);
   for (const {transcript} of snapshot.isoforms[symbol].options) {
     const gene = await loadGene(symbol, transcript);
     const baseline = syntheticDesign(gene, config, {promoter: 'native'});
@@ -53,6 +56,17 @@ for (const symbol of run.genes) {
     const copied = await assembleGene(gene, 'synthetic', baseline, readReference);
     assert.equal(original.fasta, copied.fasta);
   }
+}
+
+// Endogenous expression and obsolete reference annotations cannot establish a cassette match.
+const misleadingProxy = structuredClone(config);
+misleadingProxy.parts.promoter.find(part => part.id === 'hPGK1').referenceGene = 'PGK1';
+misleadingProxy.stats.promoterReferenceTpm = {PGK1: config.stats.genes.SOD1.tpm};
+assert.equal(syntheticDefaults('SOD1', misleadingProxy).selection.promoter, 'native');
+for (const part of config.parts.promoter) {
+  assert.equal(part.expression_evidence.hap1_cassette_tpm, null);
+  assert(part.expression_evidence.sources.every(source => /^https:\/\//.test(source.url)));
+  if (part.sequence) assert.equal(part.bp, part.sequence.length);
 }
 
 for (const symbol of ['SOD1', 'GART']) {
@@ -81,6 +95,9 @@ const files = await exportRun('synthetic', run, dashboard.sources, {
 const manifest = JSON.parse(files['manifest.json']);
 const gart = manifest.sequences.find(row => row.gene === 'GART');
 assert.equal(gart.synthetic_parts.selections.promoter.id, 'SCP1');
+assert.equal(gart.synthetic_parts.selections.promoter.expression_evidence.status, 'relative_activity_only');
+assert.equal(gart.synthetic_parts.guidance.matched_promoter, null);
 assert(gart.watermark.cds.translation_preserved);
 assert.equal(manifest.sequences.length, 6);
+assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'measured_literature_only');
 console.log('Verified the stats for 82 isoforms, default promoter choices, strand-aware component assembly and watermarked Synthetic export.');

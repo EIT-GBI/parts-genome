@@ -7,20 +7,17 @@ const annotations = {
   utr3: '3prime processing',
 };
 const spanLength = spans => spans.reduce((bp, [start, end]) => bp + end - start, 0);
-const decade = value => Number.isFinite(value) && value > 0 ? Math.floor(Math.log10(value)) : undefined;
-
 export function syntheticDefaults(gene, {parts, stats}) {
   const targetTpm = stats.genes[gene]?.tpm ?? null;
-  const targetDecade = decade(targetTpm);
-  const match = parts.promoter.find(part => part.referenceGene && targetDecade !== undefined &&
-    decade(stats.promoterReferenceTpm[part.referenceGene]) === targetDecade);
   return {
-    selection: {...parts.defaults, promoter: match?.id ?? 'native'},
+    selection: {...parts.defaults, promoter: 'native'},
     guidance: {
       target_tpm: targetTpm,
-      method: match ? 'same_decade_endogenous_proxy' : 'native_fallback',
-      reference_gene: match?.referenceGene ?? null,
-      reference_tpm: match ? stats.promoterReferenceTpm[match.referenceGene] : null,
+      method: 'native_pending_measured_hap1_match',
+      evidence_policy: 'measured_literature_only',
+      matched_promoter: null,
+      cassette_tpm: null,
+      reason: 'The reviewed literature provides relative promoter activities. A measured HAP1 cassette TPM match remains unavailable.',
     },
   };
 }
@@ -58,8 +55,8 @@ export function syntheticDesign(gene, config, overrides) {
     };
   })]));
   const selections = Object.fromEntries(syntheticFields.map(field => {
-    const {id, name, bp, source, source_detail} = chosen[field];
-    return [field, {id, name, bp: bp ?? spanLength(nativePromoterSpans), source, source_detail}];
+    const {id, name, bp, source, source_detail, expression_evidence} = chosen[field];
+    return [field, {id, name, bp: bp ?? spanLength(nativePromoterSpans), source, source_detail, expression_evidence}];
   }));
   const nativeBp = spanLength(retained);
   const addedBp = Object.values(events).flat().reduce((bp, event) => bp + event.sequence.length, 0);

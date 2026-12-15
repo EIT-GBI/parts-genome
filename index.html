@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=13">
-  <script type="module" src="./assets/workbench.js?v=native-promoter-bp"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=14">
+  <script type="module" src="./assets/workbench.js?v=promoter-evidence"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=synthetic-parts">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=promoter-evidence">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -92,7 +92,7 @@
           <td class="design" data-run="synthetic">
             <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 19,059 bp">19,059 bp</button>
             <div class="design-links">
-              <a download href="./downloads/synthetic.zip?v=synthetic-parts" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/synthetic.zip?v=promoter-evidence" aria-label="Synthetic, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
           <td class="empty"></td>
@@ -135,6 +135,14 @@
           <label>3′ processing <select data-synthetic-part="utr3"></select></label>
           <span id="promoter-guide" class="muted"></span>
         </div>
+        <details id="promoter-evidence" hidden>
+          <summary>Promoter evidence</summary>
+          <p class="muted">Native remains the default while a measured HAP1 TPM match is unavailable. Expression in the assembled cassette requires measurement.</p>
+          <table aria-label="Published promoter evidence">
+            <thead><tr><th scope="col">Promoter</th><th scope="col">Length</th><th scope="col">Published activity and context</th><th scope="col">HAP1 cassette TPM</th></tr></thead>
+            <tbody id="promoter-evidence-rows"></tbody>
+          </table>
+        </details>
         <div class="segment-header"><strong>Retained segments</strong><span id="segment-selection" class="muted"></span></div>
         <div id="retained-segments" class="segment-strip" role="group" aria-label="Cassette segments in reference-forward order"></div>
         <p id="segment-boundaries" class="muted" role="status"></p>

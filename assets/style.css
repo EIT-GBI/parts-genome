@@ -106,3 +106,7 @@ td[data-watermarked] .design-links::after { content: ' · Watermarked'; color: #
 #gene-stats th { font-size: 11px; }
 #synthetic-elements { margin-block: 6px; }
 #promoter-guide { font-size: 11px; }
+#promoter-evidence { margin-block: 3px 6px; font-size: 11px; }
+#promoter-evidence table { table-layout: auto; }
+#promoter-evidence th, #promoter-evidence td { width: auto; padding: 3px 6px; }
+#promoter-evidence tr[aria-selected="true"] { background: #eef4fb; }

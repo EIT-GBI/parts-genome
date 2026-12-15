@@ -1,7 +1,7 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=native-promoter-bp';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=native-promoter-bp';
-import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=native-promoter-bp';
-import {partitionSegments} from './segments.mjs?v=native-promoter-bp';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=promoter-evidence';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-evidence';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-evidence';
+import {partitionSegments} from './segments.mjs?v=promoter-evidence';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
@@ -517,10 +517,11 @@ function renderGeneStats(row) {
 function renderSyntheticControls() {
   const hidden = activeRun.run.strategy !== 'synthetic';
   $('synthetic-elements').hidden = hidden;
+  $('promoter-evidence').hidden = hidden;
   if (hidden) return;
   const {parts} = activeRun.data.syntheticConfig;
   const design = currentDesign();
-  const {selections, promoter_default: defaultPromoter, guidance} = design.synthetic_parts;
+  const {selections, guidance} = design.synthetic_parts;
   for (const control of syntheticControls) {
     const field = control.dataset.syntheticPart;
     if (!control.options.length) {
@@ -537,13 +538,36 @@ function renderSyntheticControls() {
     control.title = selections[field].source_detail ?? '';
   }
   const info = $('promoter-guide');
-  if (guidance.reference_gene) {
-    const name = parts.promoter.find(part => part.id === defaultPromoter).name;
-    info.textContent = `Default ${name} · ${guidance.reference_gene} at ${guidance.reference_tpm.toFixed(2)} TPM as a proxy`;
-  } else {
-    info.textContent = 'Default Native · no same-decade promoter reference';
-  }
-  info.title = 'The proxy uses endogenous HAP‑1 expression. The assembled cassette’s TPM remains unmeasured.';
+  const target = Number.isFinite(guidance.target_tpm) ? `${guidance.target_tpm.toFixed(2)} TPM` : 'unavailable';
+  info.textContent = `HAP1 gene ${target} · Cassette TPM unmeasured`;
+  info.title = guidance.reason;
+  const nativeBp = [...syntheticControls].find(control => control.dataset.syntheticPart === 'promoter')
+    .querySelector('option[value="native"]').text.replace('Native · ', '');
+  $('promoter-evidence-rows').replaceChildren(...parts.promoter.map(part => {
+    const row = document.createElement('tr');
+    row.setAttribute('aria-selected', String(part.id === selections.promoter.id));
+    for (const value of [part.name, part.bp ? `${part.bp} bp` : nativeBp]) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    const evidence = part.expression_evidence;
+    const cell = document.createElement('td');
+    cell.textContent = evidence.summary + ' ';
+    for (const {label, url} of evidence.sources) {
+      const link = document.createElement('a');
+      link.textContent = label;
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      cell.append(link, ' ');
+    }
+    row.append(cell);
+    const tpm = document.createElement('td');
+    tpm.textContent = 'Unmeasured';
+    row.append(tpm);
+    return row;
+  }));
 }
 
 function refreshGene() {
