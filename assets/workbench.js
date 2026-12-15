@@ -1,4 +1,4 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=core-introns';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=core-minimal-flanks';
 import {assembleGene, exportRun, refineDesign} from './design.mjs?v=watermark1';
 import {partitionSegments} from './segments.mjs';
 import {zipFiles} from './zip.mjs';

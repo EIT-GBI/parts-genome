@@ -1,4 +1,4 @@
-import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs';
+import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();

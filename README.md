@@ -6,7 +6,7 @@ The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform s
 
 ## Core exon junctions
 
-When Core joins retained exons into a block longer than 1,000 bp, each junction keeps up to 50 bp from each adjacent native intron end. If the two flanks overlap, Core retains the entire intron. The rule follows the selected RefSeq isoform and preserves the annotated exon sequence.
+Core groups consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, Core retains up to 50 bp from both native intron ends. Overlapping flanks retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
 ## Sequence watermarking
 

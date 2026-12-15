@@ -8,6 +8,42 @@ function overlapLength(retained, start, end) {
     bp + Math.max(0, Math.min(right, end) - Math.max(left, start)), 0);
 }
 
+function junctionFlanks(left, right, exons) {
+  const firstIntronEnd = exons[left.index + 1][0];
+  const lastIntronStart = exons[right.index - 1][1];
+  return mergeSpans([
+    [left.end, Math.min(left.end + flankBp, firstIntronEnd)],
+    [Math.max(right.start - flankBp, lastIntronStart), right.start],
+  ]);
+}
+
+function shortestFlankPlan(group, exons) {
+  if (group.length < 2 || group.reduce((bp, exon) => bp + exon.bp, 0) < exonBlockLimit) return [];
+  const junctions = group.slice(0, -1).map((left, index) => {
+    const spans = junctionFlanks(left, group[index + 1], exons);
+    return {spans, bp: spans.reduce((bp, [start, end]) => bp + end - start, 0)};
+  });
+  const best = Array(group.length + 1);
+  best[group.length] = {bp: 0, cuts: 0, spans: []};
+  // Try every legal first block and reuse the lowest-cost partition of the remaining exons.
+  for (let first = group.length - 1; first >= 0; first--) {
+    let exonBp = 0;
+    for (let last = first; last < group.length; last++) {
+      exonBp += group[last].bp;
+      if (last > first && exonBp >= exonBlockLimit) break;
+      const junction = junctions[last];
+      const remaining = best[last + 1];
+      const bp = (junction?.bp ?? 0) + remaining.bp;
+      const cuts = Number(Boolean(junction)) + remaining.cuts;
+      const current = best[first];
+      if (!current || bp < current.bp || (bp === current.bp && cuts < current.cuts)) {
+        best[first] = {bp, cuts, spans: junction ? [...junction.spans, ...remaining.spans] : []};
+      }
+    }
+  }
+  return best[0].spans;
+}
+
 export function withCoreIntrons(gene) {
   const core = gene.designs.core;
   if (!core) return gene;
@@ -23,17 +59,7 @@ export function withCoreIntrons(gene) {
     else groups.push([exon]);
   }
 
-  const flanks = [];
-  for (const group of groups) {
-    if (group.length < 2 || group.reduce((bp, exon) => bp + exon.bp, 0) <= exonBlockLimit) continue;
-    for (const [index, left] of group.slice(0, -1).entries()) {
-      const right = group[index + 1];
-      const firstIntronEnd = exons[left.index + 1][0];
-      const lastIntronStart = exons[right.index - 1][1];
-      flanks.push([left.end, Math.min(left.end + flankBp, firstIntronEnd)],
-        [Math.max(right.start - flankBp, lastIntronStart), right.start]);
-    }
-  }
+  const flanks = groups.flatMap(group => shortestFlankPlan(group, exons));
   if (!flanks.length) return gene;
   const retained = mergeSpans([...core.retained, ...flanks]);
   const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);
