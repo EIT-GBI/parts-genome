@@ -10,7 +10,7 @@ const format = new Intl.NumberFormat('en-GB');
 const initialRun = 'core-six';
 const drafts = new Map();
 const selectedIsoforms = new Map();
-const watermarks = new Map([[initialRun, {enabled: true, seed: '1'}]]);
+const watermarks = new Map();
 const syntheticSelections = new Map();
 const foldedTracks = new Set();
 const panel = $('refinement');
@@ -44,7 +44,7 @@ let watermarkRequest = 0;
 const draft = () => drafts.get(activeRun.name);
 const defaultGene = gene => activeRun.data.genes[gene];
 const geneRow = (gene = activeRun.gene) => selectedIsoforms.get(gene) || defaultGene(gene);
-const draftKey = gene => `${gene}/${geneRow(gene).transcript}`;
+const draftKey = (gene, transcript = geneRow(gene).transcript) => `${gene}/${transcript}`;
 const geneDraft = (gene = activeRun.gene) => draft().get(draftKey(gene));
 const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
 const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy === 'synthetic'
@@ -53,7 +53,7 @@ const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy ==
 const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
   drafts.get(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
-const watermarkSettings = name => watermarks.get(name) ?? {enabled: false, seed: '1'};
+const watermarkSettings = name => watermarks.get(name) ?? {enabled: true, seed: '1'};
 const runHasChanges = (name, run) => watermarkSettings(name).enabled || run.genes.some(gene =>
   selectedIsoforms.has(gene) || drafts.get(name)?.has(draftKey(gene)) ||
   (run.strategy === 'synthetic' && syntheticOverrides(gene)));
@@ -715,7 +715,7 @@ async function whileBusy(work) {
   if (busy) return;
   busy = true;
   $('action-status').textContent = '';
-  renderDraft();
+  if (activeRun) renderDraft();
   try {
     await work();
   } catch (error) {
@@ -723,7 +723,7 @@ async function whileBusy(work) {
     if (trackEvidence?.utr3) refreshTrackShapes();
   } finally {
     busy = false;
-    renderDraft();
+    if (activeRun) renderDraft();
   }
 }
 
@@ -873,9 +873,11 @@ async function buildRunFiles(name, data) {
   const run = data.runs[name];
   const choices = {};
   for (const gene of run.genes) {
-    const edits = drafts.get(name)?.get(draftKey(gene))?.edits ?? [];
-    const parts = run.strategy === 'synthetic' ? syntheticOverrides(gene) : undefined;
-    if (selectedIsoforms.has(gene) || edits.length || parts) choices[gene] = {transcript: geneRow(gene).transcript, edits, parts};
+    const {transcript} = selectedIsoforms.get(gene) ?? data.genes[gene];
+    const key = draftKey(gene, transcript);
+    const edits = drafts.get(name)?.get(key)?.edits ?? [];
+    const parts = run.strategy === 'synthetic' ? syntheticSelections.get(key) : undefined;
+    if (selectedIsoforms.has(gene) || edits.length || parts) choices[gene] = {transcript, edits, parts};
   }
   const {enabled, seed} = watermarkSettings(name);
   return exportRun(name, run, data.sources, choices, loadGene, readReference, {seed: enabled ? seed : undefined, synthetic: data.syntheticConfig});
@@ -899,17 +901,18 @@ for (const link of document.querySelectorAll('.design-links a')) {
   link.addEventListener('click', event => {
     const name = link.closest('td').dataset.run;
     const data = activeRun?.data;
-    if (!data || !runHasChanges(name, data.runs[name])) return;
+    if (data && !runHasChanges(name, data.runs[name])) return;
     event.preventDefault();
-    whileBusy(async () => downloadZip(name, await buildRunFiles(name, data)));
+    whileBusy(async () => downloadZip(name, await buildRunFiles(name, await loadDashboard())));
   });
 }
 
 $('export-all').addEventListener('click', event => {
   const data = activeRun?.data;
-  if (!data || !Object.entries(data.runs).some(([name, run]) => runHasChanges(name, run))) return;
+  if (data && !Object.entries(data.runs).some(([name, run]) => runHasChanges(name, run))) return;
   event.preventDefault();
   whileBusy(async () => {
+    const data = await loadDashboard();
     const files = await Promise.all(Object.keys(data.runs).map(async name =>
       Object.entries(await buildRunFiles(name, data)).map(([path, content]) => [`${name}/${path}`, content])));
     downloadZip('all', Object.fromEntries(files.flat()));
