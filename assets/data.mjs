@@ -20,14 +20,14 @@ function load(path, format = 'json') {
 
 let dashboard;
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json'), load('synthetic-parts.json?v=promoter-categories'), load('gene-stats.json'),
+  load('dashboard.json?v=hap1-atac'), load('synthetic-parts.json?v=promoter-categories'), load('gene-stats.json'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
   dashboard = undefined;
   throw error;
 });
 
 function transcriptAsset(gene, transcript) {
-  return load(`genes/${encodeURIComponent(gene)}/${encodeURIComponent(transcript)}.json`);
+  return load(`genes/${encodeURIComponent(gene)}/${encodeURIComponent(transcript)}.json?v=hap1-atac`);
 }
 
 export async function loadGene(gene, transcript) {

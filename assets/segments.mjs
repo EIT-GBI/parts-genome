@@ -6,7 +6,7 @@ export function partitionSegments(intervals, features, strategy, insertions = ne
     ['native-promoter', 'Native promoter', nativePromoterSpans],
     ['cds', 'CDS', features.CDS], ['utr5', '5′ UTR', features['5′ UTR']],
     ['utr3', '3′ UTR', features['3′ UTR']], ['pls', 'PLS', features.Promoter],
-    ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'ATAC peak', atac],
+    ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'HAP1 ATAC peak', atac],
     ['exon', 'Exon', exons], ['intron', 'Intron', introns],
   ];
   const segments = [];

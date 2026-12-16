@@ -1,7 +1,7 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=promoter-categories';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=hap1-atac';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
-import {partitionSegments} from './segments.mjs?v=promoter-categories';
+import {partitionSegments} from './segments.mjs?v=hap1-atac';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);

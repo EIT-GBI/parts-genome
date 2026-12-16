@@ -2,7 +2,7 @@
 
 Chromosome 21 minimisation designs for the 27 coding genes with HAP‑1 Toronto fitness below −0.4 in hg38 chr21:12,000,001–46,709,983. [Open the dashboard](https://eit-gbi.github.io/parts-genome/)
 
-The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes the K562 ATAC peak annotations.
+The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
 
 ## Core exon junctions
 
@@ -36,9 +36,10 @@ The packaged snapshot contains seven baseline runs, 82 ranked coding RefSeq isof
 
 The combined baseline download has one folder per run. Each FASTA record represents one gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record.
 
+Inclusive adds hg38 ChIP-Atlas MACS2 peaks (q < 10⁻⁵) from either of the two wild-type HAP1 C631 replicates in GSE108386. Each called peak that intersects the selected isoform's original locus is kept in full, with 100 bp on each side, and merged with the Regulatory-aware intervals. The export manifest records the two source files and their SHA-256 checksums. [Replicate 1](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897141) · [Replicate 2](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897142) · [ChIP-Atlas processing](https://pmc.ncbi.nlm.nih.gov/articles/PMC9252733/)
+
 - [UCSC hg38 RefSeq](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=refSeqComposite)
 - [HAP‑1 ENCODE-rE2G links](https://www.encodeproject.org/files/ENCFF144PYR/)
-- [K562 ENCODE ATAC-seq peaks used by Inclusive](https://www.encodeproject.org/files/ENCFF333TAT/)
 - [Akase et al. MiniECv3](https://doi.org/10.64898/2026.12.04.770914)
 
 ## Local preview

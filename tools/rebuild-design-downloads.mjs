@@ -10,7 +10,7 @@ import {exportRun} from '../assets/design.mjs';
 const strategies = new Set(process.argv.slice(2));
 if (!strategies.size) for (const strategy of ['core', 'synthetic']) strategies.add(strategy);
 for (const strategy of strategies) {
-  if (strategy !== 'core' && strategy !== 'synthetic') throw new Error(`Unsupported rebuild strategy ${strategy}.`);
+  if (!['core', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
 }
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
