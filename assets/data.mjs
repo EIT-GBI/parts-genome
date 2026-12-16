@@ -1,5 +1,6 @@
 import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
+import {addAtacTrack} from './atac-track.mjs?v=hap1-atac-track';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -56,6 +57,10 @@ export async function loadTracks(gene, strategy, transcript) {
     .filter(([position]) => start <= position && position < end);
   signal.x = points.map(([position]) => position);
   signal.y = points.map(([, value]) => value);
+  if (strategy === 'inclusive') {
+    const {genes} = await load('hap1-atac-signal.json?v=hap1-atac-track');
+    addAtacTrack(figure, signal, genes[gene], row.features.ATAC);
+  }
   return figure;
 }
 

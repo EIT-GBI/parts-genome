@@ -1,4 +1,4 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=hap1-atac-label';
+import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=hap1-atac-track';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=hap1-atac-label';
@@ -485,9 +485,11 @@ async function showTracks() {
     trackEvidence = {utr3: figure.layout.meta.utr3, shapes: figure.layout.shapes || [],
       locus: figure.layout.meta.coordinate_range};
     figure.layout.shapes = plotShapes();
-    chart.setAttribute('aria-label', figure.layout.meta.re2g
-      ? 'RefSeq exons, retained sequence, rE2G and HAP1 RNA-seq tracks'
-      : 'RefSeq exons, retained sequence and HAP1 RNA-seq tracks');
+    const tracks = ['RefSeq exons', 'retained sequence'];
+    if (figure.layout.meta.re2g) tracks.push('rE2G');
+    tracks.push('HAP1 RNA-seq');
+    if (activeRun.run.strategy === 'inclusive') tracks.push('HAP1 ATAC');
+    chart.setAttribute('aria-label', `${tracks.slice(0, -1).join(', ')} and ${tracks.at(-1)} tracks`);
     chart.hidden = false;
     $('track-status').textContent = '';
     await viewer.react(chart, figure.data, figure.layout, { responsive: true, displayModeBar: false });

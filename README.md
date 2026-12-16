@@ -38,6 +38,8 @@ The combined baseline download has one folder per run. Each FASTA record represe
 
 Inclusive adds hg38 ChIP-Atlas MACS2 peaks (q < 10⁻⁵) from either of the two wild-type HAP1 C631 replicates in GSE108386. Each called peak that intersects the selected isoform's original locus is kept in full, with 100 bp on each side, and merged with the Regulatory-aware intervals. The export manifest records the two source files and their SHA-256 checksums. [Replicate 1](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897141) · [Replicate 2](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897142) · [ChIP-Atlas processing](https://pmc.ncbi.nlm.nih.gov/articles/PMC9252733/)
 
+The Inclusive gene view shows **HAP1 ATAC** beneath HAP1 RNA-seq. Coverage is the mean of the two ChIP-Atlas RPM profiles, averaged within genomic bins. Shading marks the called intervals before feature padding. [Replicate 1 coverage](https://chip-atlas.dbcls.jp/data/hg38/eachData/bw/SRX3503170.bw) · [Replicate 2 coverage](https://chip-atlas.dbcls.jp/data/hg38/eachData/bw/SRX3503171.bw)
+
 - [UCSC hg38 RefSeq](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=refSeqComposite)
 - [HAP‑1 ENCODE-rE2G links](https://www.encodeproject.org/files/ENCFF144PYR/)
 - [Akase et al. MiniECv3](https://doi.org/10.64898/2026.12.04.770914)
