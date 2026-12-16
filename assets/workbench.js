@@ -2,14 +2,17 @@ import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=h
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=hap1-atac-label';
+import {availableTracks, layoutTracks} from './track-folding.mjs?v=foldable-tracks';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
 const format = new Intl.NumberFormat('en-GB');
+const initialRun = 'core-six';
 const drafts = new Map();
 const selectedIsoforms = new Map();
-const watermarks = new Map();
+const watermarks = new Map([[initialRun, {enabled: true, seed: '1'}]]);
 const syntheticSelections = new Map();
+const foldedTracks = new Set();
 const panel = $('refinement');
 const designControls = document.querySelectorAll('[data-design]');
 const syntheticControls = document.querySelectorAll('[data-synthetic-part]');
@@ -471,29 +474,64 @@ function retainedTrackValues() {
   };
 }
 
+function renderTrackControls(figure) {
+  const group = $('track-controls');
+  group.replaceChildren(...availableTracks(figure).map(([key, {label}]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-expanded', String(!foldedTracks.has(key)));
+    button.setAttribute('aria-controls', 'gene-tracks');
+    const icon = document.createElement('span');
+    icon.className = 'track-toggle-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, label);
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      if (foldedTracks.has(key)) foldedTracks.delete(key);
+      else foldedTracks.add(key);
+      button.setAttribute('aria-expanded', String(!foldedTracks.has(key)));
+      const request = trackRequest;
+      try {
+        await drawTracks(window.Plotly, $('gene-tracks').layout?.xaxis.range);
+      } catch (error) {
+        if (request === trackRequest) $('track-status').textContent = error.message;
+      }
+    });
+    return button;
+  }));
+  group.hidden = !group.children.length;
+}
+
+function drawTracks(viewer, range = trackEvidence.locus) {
+  const chart = $('gene-tracks');
+  const figure = layoutTracks(trackEvidence.figure, foldedTracks, range);
+  Object.assign(figure.data.find(trace => trace.name === retainedTrackName), retainedTrackValues());
+  trackEvidence.shapes = figure.layout.shapes;
+  figure.layout.shapes = plotShapes();
+  const evidenceLabels = availableTracks(figure).map(([, {label}]) => label);
+  const labels = ['RefSeq exons', 'retained sequence', ...evidenceLabels];
+  chart.setAttribute('aria-label', `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)} tracks`);
+  chart.hidden = false;
+  $('track-status').textContent = '';
+  return viewer.react(chart, figure.data, figure.layout, {responsive: true, displayModeBar: false});
+}
+
 async function showTracks() {
   const request = ++trackRequest;
   const chart = $('gene-tracks');
   chart.hidden = true;
+  $('track-controls').hidden = true;
   $('track-status').textContent = 'Loading tracks…';
   try {
     const gene = activeRun.gene;
     const response = loadTracks(gene, activeRun.run.strategy, geneRow().transcript);
     const [viewer, figure] = await Promise.all([plotly(), response]);
     if (request !== trackRequest) return;
-    Object.assign(figure.data.find(trace => trace.name === retainedTrackName), retainedTrackValues());
-    trackEvidence = {utr3: figure.layout.meta.utr3, shapes: figure.layout.shapes || [],
-      locus: figure.layout.meta.coordinate_range};
-    figure.layout.shapes = plotShapes();
-    const tracks = ['RefSeq exons', 'retained sequence'];
-    if (figure.layout.meta.re2g) tracks.push('rE2G');
-    tracks.push('HAP1 RNA-seq');
-    if (activeRun.run.strategy === 'inclusive') tracks.push('HAP1 ATAC');
-    chart.setAttribute('aria-label', `${tracks.slice(0, -1).join(', ')} and ${tracks.at(-1)} tracks`);
-    chart.hidden = false;
-    $('track-status').textContent = '';
-    await viewer.react(chart, figure.data, figure.layout, { responsive: true, displayModeBar: false });
-    if (request === trackRequest) renderUtr3Tools();
+    trackEvidence = {figure, utr3: figure.layout.meta.utr3, locus: figure.layout.meta.coordinate_range};
+    await drawTracks(viewer);
+    if (request !== trackRequest) return;
+    renderTrackControls(figure);
+    renderUtr3Tools();
   } catch (error) {
     if (request !== trackRequest) return;
     chart.hidden = true;
@@ -637,31 +675,32 @@ function highlightRun(name) {
   }
 }
 
+async function openRun(control, focus = false) {
+  const name = control.dataset.design;
+  try {
+    const data = await loadDashboard();
+    const run = data.runs[name];
+    const previousGene = activeRun?.gene;
+    const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
+    activeRun = {name, run, data, control};
+    $('watermark-seed').value = watermarkSettings(name).seed;
+    if (!drafts.has(name)) drafts.set(name, new Map());
+    $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${run.genes.length} genes`;
+    setGeneControls();
+    panel.hidden = false;
+    highlightRun(name);
+    selectGene(gene, focus);
+  } catch (error) {
+    panel.hidden = false;
+    $('action-status').textContent = error.message;
+  }
+}
+
 for (const control of designControls) {
-  control.addEventListener('click', async () => {
+  control.addEventListener('click', () => {
     if (busy) return;
-    const name = control.dataset.design;
-    if (activeRun?.name === name && !panel.hidden) {
-      closeDraft();
-      return;
-    }
-    try {
-      const data = await loadDashboard();
-      const run = data.runs[name];
-      const previousGene = activeRun?.gene;
-      const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
-      activeRun = { name, run, data, control };
-      $('watermark-seed').value = watermarkSettings(name).seed;
-      if (!drafts.has(name)) drafts.set(name, new Map());
-      $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${run.genes.length} genes`;
-      setGeneControls();
-      panel.hidden = false;
-      highlightRun(name);
-      selectGene(gene, true);
-    } catch (error) {
-      panel.hidden = false;
-      $('action-status').textContent = error.message;
-    }
+    if (activeRun?.control === control && !panel.hidden) closeDraft();
+    else void openRun(control, true);
   });
 }
 
@@ -876,3 +915,5 @@ $('export-all').addEventListener('click', event => {
     downloadZip('all', Object.fromEntries(files.flat()));
   });
 });
+
+void openRun([...designControls].find(control => control.dataset.design === initialRun));
