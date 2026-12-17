@@ -1,7 +1,7 @@
 import {mergeSpans} from './design.mjs';
 
 const exonBlockLimit = 1000;
-const flankBp = 50;
+const flankBp = 100;
 
 function overlapLength(retained, start, end) {
   return retained.reduce((bp, [left, right]) =>

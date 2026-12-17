@@ -1,4 +1,4 @@
-import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
+import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-100bp-flanks';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 
