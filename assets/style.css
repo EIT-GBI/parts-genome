@@ -109,7 +109,9 @@ td[data-watermarked] .design-links::after { content: ' · Watermarked'; color: #
 #gene-stats { table-layout: auto; font-variant-numeric: tabular-nums; }
 #gene-stats th, #gene-stats td { width: auto; padding: 3px 6px; white-space: nowrap; }
 #gene-stats th { font-size: 11px; }
-#synthetic-elements { margin-block: 6px; }
+#synthetic-elements, #inclusive-atac-controls { margin-block: 6px; }
+#selected-atac-sources { gap: 4px; }
+#selected-atac-sources button { background: #e9e0f4; border-color: #a38eb9; }
 #promoter-guide { font-size: 11px; }
 #promoter-evidence { margin-block: 3px 6px; font-size: 11px; }
 #promoter-evidence table { table-layout: auto; }

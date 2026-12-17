@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=foldable-tracks">
-  <script type="module" src="./assets/workbench.js?v=default-watermarks"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=inclusive-atac-sources">
+  <script type="module" src="./assets/workbench.js?v=inclusive-atac-sources"></script>
 </head>
 <body>
   <header>
@@ -49,7 +49,7 @@
           <td class="empty"></td>
         </tr>
         <tr>
-          <th scope="row"><strong>Inclusive</strong><small>Maximal minimal plus HAP1 ATAC</small></th>
+          <th scope="row"><strong>Inclusive</strong><small id="inclusive-atac-summary">Maximal minimal plus HAP1 ATAC</small></th>
           <td class="empty"></td>
           <td class="design" data-run="inclusive">
             <button type="button" class="design-trigger" data-design="inclusive" aria-controls="refinement" aria-expanded="false" aria-label="Inclusive, 6 genes, 68,631 bp">68,631 bp</button>
@@ -103,6 +103,12 @@
       <div class="draft-bar">
         <h2 id="draft-title"></h2>
         <button type="button" id="close-draft" class="edit-link">Close</button>
+      </div>
+      <div id="inclusive-atac-controls" class="controls" role="group" aria-label="ATAC sources" hidden>
+        <label>ATAC sources <select id="inclusive-atac-picker"></select></label>
+        <button id="add-atac-source" type="button">Add</button>
+        <span id="selected-atac-sources" class="controls" role="group" aria-label="Selected ATAC sources"></span>
+        <span id="atac-source-status" class="muted" role="status"></span>
       </div>
       <div id="run-locus" class="locus-schematic" aria-label="Design locus schematic"></div>
       <div id="run-genes" class="gene-links" role="group" aria-label="Genes in the design"></div>

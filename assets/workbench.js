@@ -1,8 +1,9 @@
-import {loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=hap1-atac-track';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=inclusive-atac-sources';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
-import {partitionSegments} from './segments.mjs?v=hap1-atac-label';
-import {availableTracks, layoutTracks} from './track-folding.mjs?v=foldable-tracks';
+import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
+import {availableTracks, layoutTracks} from './track-folding.mjs?v=inclusive-atac-sources';
+import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=inclusive-atac-sources';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);
@@ -12,6 +13,7 @@ const drafts = new Map();
 const selectedIsoforms = new Map();
 const watermarks = new Map();
 const syntheticSelections = new Map();
+const inclusiveAtacIds = new Set([hap1Source.id]);
 const foldedTracks = new Set();
 const panel = $('refinement');
 const designControls = document.querySelectorAll('[data-design]');
@@ -40,22 +42,37 @@ let trackEvidence;
 let utr3PreviewFrame;
 let watermarkPreview;
 let watermarkRequest = 0;
+let atacCatalogue;
+let atacSourceError;
 
-const draft = () => drafts.get(activeRun.name);
+const draftScope = name => name === 'inclusive' ? `${name}/${[...inclusiveAtacIds].sort().join(',')}` : name;
+const runDraft = name => drafts.get(draftScope(name));
+function draft() {
+  const scope = draftScope(activeRun.name);
+  if (!drafts.has(scope)) drafts.set(scope, new Map());
+  return drafts.get(scope);
+}
 const defaultGene = gene => activeRun.data.genes[gene];
 const geneRow = (gene = activeRun.gene) => selectedIsoforms.get(gene) || defaultGene(gene);
+function designRow(row, strategy, sources = activeRun.data.sources) {
+  if (strategy !== 'inclusive') return row;
+  return inclusiveWithAtac(row, inclusiveAtacIds, atacCatalogue ?? [], {
+    padding: sources.atac.feature_padding_bp, chromosomeBp: sources.region.chromosome_bp,
+  });
+}
 const draftKey = (gene, transcript = geneRow(gene).transcript) => `${gene}/${transcript}`;
-const geneDraft = (gene = activeRun.gene) => draft().get(draftKey(gene));
+const geneDraft = (gene = activeRun.gene) => runDraft(activeRun.name)?.get(draftKey(gene));
 const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
 const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy === 'synthetic'
   ? syntheticDesign(geneRow(gene), activeRun.data.syntheticConfig, syntheticOverrides(gene))
-  : geneRow(gene).designs[run.strategy];
+  : designRow(geneRow(gene), run.strategy).designs[run.strategy];
 const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
-  drafts.get(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
+  runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
 const watermarkSettings = name => watermarks.get(name) ?? {enabled: true, seed: '1'};
-const runHasChanges = (name, run) => watermarkSettings(name).enabled || run.genes.some(gene =>
-  selectedIsoforms.has(gene) || drafts.get(name)?.has(draftKey(gene)) ||
+const runHasChanges = (name, run) => watermarkSettings(name).enabled ||
+  (run.strategy === 'inclusive' && !usesDefaultAtac(inclusiveAtacIds)) || run.genes.some(gene =>
+  selectedIsoforms.has(gene) || runDraft(name)?.has(draftKey(gene)) ||
   (run.strategy === 'synthetic' && syntheticOverrides(gene)));
 const activeMarkers = () => watermarkPreview?.markers ?? [];
 
@@ -84,7 +101,9 @@ function annotatedSegments() {
   const insertions = new Set(Object.keys(design.events).map(Number));
   const promoter = design.synthetic_parts?.selections.promoter;
   const nativePromoterSpans = promoter?.id === 'native' ? design.nativePromoterSpans : [];
-  const segments = partitionSegments(design.retained, geneRow().features, activeRun.run.strategy, insertions, nativePromoterSpans);
+  const {strategy} = activeRun.run;
+  const {features, atacTracks} = designRow(geneRow(), strategy);
+  const segments = partitionSegments(design.retained, features, strategy, insertions, nativePromoterSpans, atacTracks);
   for (let index = 1; index < segments.length; index++) {
     const left = segments[index - 1], right = segments[index];
     const reason = left.end === right.start && insertions.has(right.start)
@@ -345,6 +364,59 @@ function renderStrategyTotals() {
   return totals;
 }
 
+function renderAtacControls() {
+  const controls = $('inclusive-atac-controls');
+  controls.hidden = activeRun.run.strategy !== 'inclusive';
+  if (controls.hidden) return;
+  const picker = $('inclusive-atac-picker');
+  picker.disabled = busy || !atacCatalogue || inclusiveAtacIds.size === atacCatalogue.length + 1;
+  $('add-atac-source').disabled = picker.disabled || !picker.value;
+  for (const chip of $('selected-atac-sources').children) chip.disabled = busy;
+  $('atac-source-status').textContent = atacSourceError ?? (atacCatalogue ? '' : 'Loading sources…');
+}
+
+function updateAtacMenu() {
+  const sources = [hap1Source, ...(atacCatalogue ?? [])];
+  const picker = $('inclusive-atac-picker');
+  const placeholder = new Option('Choose a cell type or tissue', '');
+  const groups = new Map();
+  for (const source of sources) {
+    if (inclusiveAtacIds.has(source.id)) continue;
+    if (!groups.has(source.group)) {
+      const group = document.createElement('optgroup');
+      group.label = source.group;
+      groups.set(source.group, group);
+    }
+    const option = new Option(source.label, source.id);
+    option.title = source.biosample ?? source.label;
+    groups.get(source.group).append(option);
+  }
+  picker.replaceChildren(placeholder, ...groups.values());
+  $('selected-atac-sources').replaceChildren(...sources.filter(source => inclusiveAtacIds.has(source.id)).map(source => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${source.label} ×`;
+    button.setAttribute('aria-label', `Remove ${source.label}`);
+    button.title = source.accession ? `${source.biosample} · ${source.accession}` : 'Wild-type HAP-1 · GSE108386';
+    button.addEventListener('click', () => {
+      if (busy) return;
+      inclusiveAtacIds.delete(source.id);
+      refreshAtacSelection();
+    });
+    return button;
+  }));
+}
+
+function refreshAtacSelection() {
+  const count = inclusiveAtacIds.size;
+  $('inclusive-atac-summary').textContent = usesDefaultAtac(inclusiveAtacIds)
+    ? 'Maximal minimal plus HAP1 ATAC'
+    : count ? `Maximal minimal plus ATAC from ${count} ${count === 1 ? 'source' : 'sources'}` : 'Maximal minimal';
+  updateAtacMenu();
+  refreshGene();
+  $('inclusive-atac-picker').focus({preventScroll: true});
+}
+
 function renderDraft() {
   const design = currentDesign();
   const bp = design.bp;
@@ -381,6 +453,7 @@ function renderDraft() {
     control.closest('td').toggleAttribute('data-watermarked', watermarkSettings(control.dataset.design).enabled);
   }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
+  renderAtacControls();
   renderSyntheticControls();
   renderUtr3Tools();
 }
@@ -524,7 +597,9 @@ async function showTracks() {
   $('track-status').textContent = 'Loading tracks…';
   try {
     const gene = activeRun.gene;
-    const response = loadTracks(gene, activeRun.run.strategy, geneRow().transcript);
+    const {strategy} = activeRun.run;
+    const row = designRow(geneRow(), strategy);
+    const response = loadTracks(gene, strategy, row.transcript, row);
     const [viewer, figure] = await Promise.all([plotly(), response]);
     if (request !== trackRequest) return;
     trackEvidence = {figure, utr3: figure.layout.meta.utr3, locus: figure.layout.meta.coordinate_range};
@@ -684,9 +759,18 @@ async function openRun(control, focus = false) {
     const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
     activeRun = {name, run, data, control};
     $('watermark-seed').value = watermarkSettings(name).seed;
-    if (!drafts.has(name)) drafts.set(name, new Map());
     $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${run.genes.length} genes`;
     setGeneControls();
+    if (run.strategy === 'inclusive' && !atacCatalogue) {
+      atacSourceError = undefined;
+      updateAtacMenu();
+      loadAtacSources().then(({datasets}) => {
+        atacCatalogue = datasets;
+        if (activeRun?.name === name) updateAtacMenu();
+      }).catch(error => {
+        atacSourceError = error.message;
+      }).finally(() => renderAtacControls());
+    }
     panel.hidden = false;
     highlightRun(name);
     selectGene(gene, focus);
@@ -741,12 +825,21 @@ async function syncDraftView() {
 
 function updateEdits(edits) {
   return whileBusy(async () => {
-    const design = refineDesign(geneRow(), activeRun.run.strategy, edits, baseline());
+    const {strategy} = activeRun.run;
+    const design = refineDesign(designRow(geneRow(), strategy), strategy, edits, baseline());
     if (edits.length) draft().set(draftKey(activeRun.gene), {...design, edits});
     else draft().delete(draftKey(activeRun.gene));
     await syncDraftView();
   });
 }
+
+$('inclusive-atac-picker').addEventListener('change', renderAtacControls);
+$('add-atac-source').addEventListener('click', () => {
+  const id = $('inclusive-atac-picker').value;
+  if (busy || !id) return;
+  inclusiveAtacIds.add(id);
+  refreshAtacSelection();
+});
 
 for (const control of syntheticControls) {
   control.addEventListener('change', () => {
@@ -831,7 +924,7 @@ async function refreshWatermark() {
   const {enabled, seed} = watermarkSettings(name);
   watermarkPreview = undefined;
   if (enabled) {
-    const row = geneRow();
+    const row = designRow(geneRow(), run.strategy);
     try {
       const design = currentDesign();
       const preview = await assembleGene(row, run.strategy, design, readReference, {run: name, seed});
@@ -875,12 +968,15 @@ async function buildRunFiles(name, data) {
   for (const gene of run.genes) {
     const {transcript} = selectedIsoforms.get(gene) ?? data.genes[gene];
     const key = draftKey(gene, transcript);
-    const edits = drafts.get(name)?.get(key)?.edits ?? [];
+    const edits = runDraft(name)?.get(key)?.edits ?? [];
     const parts = run.strategy === 'synthetic' ? syntheticSelections.get(key) : undefined;
     if (selectedIsoforms.has(gene) || edits.length || parts) choices[gene] = {transcript, edits, parts};
   }
   const {enabled, seed} = watermarkSettings(name);
-  return exportRun(name, run, data.sources, choices, loadGene, readReference, {seed: enabled ? seed : undefined, synthetic: data.syntheticConfig});
+  const sources = run.strategy === 'inclusive' ? {...data.sources,
+    atac: inclusiveAtacProvenance(data.sources.atac, inclusiveAtacIds, atacCatalogue ?? [])} : data.sources;
+  const selectedGene = async (gene, transcript) => designRow(await loadGene(gene, transcript), run.strategy, data.sources);
+  return exportRun(name, run, sources, choices, selectedGene, readReference, {seed: enabled ? seed : undefined, synthetic: data.syntheticConfig});
 }
 
 function downloadZip(name, files) {

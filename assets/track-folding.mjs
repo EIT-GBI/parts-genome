@@ -2,6 +2,7 @@ export const additionalTracks = {
   re2g: {label: 'rE2G', trace: 'rE2G association'},
   rna: {label: 'HAP1 RNA-seq', trace: 'HAP1 RNA-seq'},
   atac: {label: 'HAP1 ATAC', trace: 'HAP1 ATAC'},
+  otherAtac: {label: 'Added ATAC', trace: 'Added ATAC'},
 };
 
 export function availableTracks(figure) {

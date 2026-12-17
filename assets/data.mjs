@@ -1,6 +1,6 @@
 import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
-import {addAtacTrack} from './atac-track.mjs?v=hap1-atac-track';
+import {addAtacTrack, addPeakSourcesTrack} from './atac-track.mjs?v=inclusive-atac-sources';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -20,6 +20,7 @@ function load(path, format = 'json') {
 }
 
 let dashboard;
+export const loadAtacSources = () => load('atac-sources.json?v=inclusive-atac-sources');
 export const loadDashboard = () => dashboard ??= Promise.all([
   load('dashboard.json?v=hap1-atac-label'), load('synthetic-parts.json?v=promoter-categories'), load('gene-stats.json'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
@@ -42,9 +43,9 @@ export async function loadGene(gene, transcript) {
   return withCoreIntrons((await transcriptAsset(gene, transcript)).row);
 }
 
-export async function loadTracks(gene, strategy, transcript) {
+export async function loadTracks(gene, strategy, transcript, selectedRow) {
   const {row, figures} = await transcriptAsset(gene, transcript);
-  const design = row.designs[strategy];
+  const design = (selectedRow ?? row).designs[strategy];
   if (!design) throw new Error('This gene is outside the selected strategy.');
   const figure = structuredClone(strategy === 'core' ? figures.core : figures.other);
   const [start, end] = design.bounds;
@@ -58,8 +59,12 @@ export async function loadTracks(gene, strategy, transcript) {
   signal.x = points.map(([position]) => position);
   signal.y = points.map(([, value]) => value);
   if (strategy === 'inclusive') {
-    const {genes} = await load('hap1-atac-signal.json?v=hap1-atac-track');
-    addAtacTrack(figure, signal, genes[gene], row.features.ATAC);
+    const {hap1, added} = selectedRow?.atacTracks ?? {hap1: row.features.ATAC, added: []};
+    if (hap1) {
+      const {genes} = await load('hap1-atac-signal.json?v=hap1-atac-track');
+      addAtacTrack(figure, genes[gene], hap1);
+    }
+    if (added.length) addPeakSourcesTrack(figure, added);
   }
   return figure;
 }
@@ -67,7 +72,22 @@ export async function loadTracks(gene, strategy, transcript) {
 export async function readReference(start, end) {
   const {reference} = await loadDashboard();
   const tile = reference.find(chunk => chunk.start <= start && end <= chunk.end);
-  if (!tile) throw new Error('The requested interval falls outside the packaged hg38 loci.');
+  if (tile) return readTile(tile, start, end);
+
+  const {reference: extensions} = await loadAtacSources();
+  const tiles = [...reference, ...extensions];
+  const slices = [];
+  for (let cursor = start; cursor < end;) {
+    const covering = tiles.find(chunk => chunk.start <= cursor && cursor < chunk.end);
+    if (!covering) throw new Error('The requested interval falls outside the packaged hg38 loci.');
+    const next = Math.min(end, covering.end);
+    slices.push(readTile(covering, cursor, next));
+    cursor = next;
+  }
+  return (await Promise.all(slices)).join('');
+}
+
+async function readTile(tile, start, end) {
   const sequence = await load(tile.file, 'text');
   if (sequence.length !== tile.end - tile.start) throw new Error('The hg38 reference tile is incomplete.');
   return sequence.slice(start - tile.start, end - tile.start);

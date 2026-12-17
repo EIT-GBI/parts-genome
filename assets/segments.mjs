@@ -1,12 +1,16 @@
-export function partitionSegments(intervals, features, strategy, insertions = new Set(), nativePromoterSpans = []) {
+export function partitionSegments(intervals, features, strategy, insertions = new Set(), nativePromoterSpans = [], atacTracks) {
   const exons = features.Exon;
   const introns = exons.slice(1).map(([start], index) => [exons[index][1], start]);
-  const atac = strategy === 'inclusive' ? features.ATAC : [];
+  const atac = [];
+  if (strategy === 'inclusive') {
+    atac.push(['atac', 'HAP1 ATAC', atacTracks ? (atacTracks.hap1 ?? []) : features.ATAC]);
+    for (const {label, peaks} of atacTracks?.added ?? []) atac.push(['atac', `${label} ATAC`, peaks]);
+  }
   const annotations = [
     ['native-promoter', 'Native promoter', nativePromoterSpans],
     ['cds', 'CDS', features.CDS], ['utr5', '5′ UTR', features['5′ UTR']],
     ['utr3', '3′ UTR', features['3′ UTR']], ['pls', 'PLS', features.Promoter],
-    ['re2g', 'rE2G enhancer', features.rE2G], ['atac', 'HAP1 ATAC', atac],
+    ['re2g', 'rE2G enhancer', features.rE2G], ...atac,
     ['exon', 'Exon', exons], ['intron', 'Intron', introns],
   ];
   const segments = [];
