@@ -158,4 +158,5 @@ assert.equal(gart.synthetic_parts.guidance.matched_promoter, 'CMV');
 assert(gart.watermark.cds.translation_preserved);
 assert.equal(manifest.sequences.length, 6);
 assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'qualitative_cross_cell_category_matching');
-console.log('Verified the stats for 82 isoforms, Synthetic intron flanks, strand-aware component assembly and watermarked export.');
+const isoformCount = Object.values(snapshot.isoforms).reduce((count, {options}) => count + options.length, 0);
+console.log(`Verified the stats for ${isoformCount} isoforms, Synthetic intron flanks, strand-aware component assembly and watermarked export.`);

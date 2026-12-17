@@ -183,7 +183,8 @@ const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
 
 export async function exportRun(name, run, sources, choices, loadGene, readReference,
   {seed, coding = true, noncoding = false, synthetic} = {}) {
-  const watermark = seed !== undefined && (coding || noncoding) ? {seed, coding, noncoding, run: name} : undefined;
+  const watermark = seed !== undefined && (coding || noncoding)
+    ? {seed, coding, noncoding, run: run.watermark_namespace ?? name} : undefined;
   const genes = await Promise.all(run.genes.map(async symbol => {
     const {transcript, edits = [], parts} = choices[symbol] ?? {};
     const gene = await loadGene(symbol, transcript);

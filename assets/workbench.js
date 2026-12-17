@@ -1,8 +1,8 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-full-utr5';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=native-loci';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-26';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=core-26';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
-import {partitionSegments} from './segments.mjs?v=synthetic-intron-flanks';
+import {designComposition, partitionDesignSegments} from './segments.mjs?v=strategy-composition';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
 import {watermarkSubstitutions} from './watermark.mjs?v=coding-watermark-v2';
@@ -50,6 +50,11 @@ const segmentColors = {
   synthetic: '#e4d6ef',
   'native-promoter': '#f1cb83',
 };
+const compositionLabels = {
+  cds: 'CDS', utr5: '5′ UTR', utr3: '3′ UTR', exon: 'Other exon',
+  pls: 'Promoter / PLS', re2g: 'rE2G enhancer', atac: 'ATAC',
+  intron: 'Intron', synthetic: 'Other synthetic', flank: 'Flank / other reference',
+};
 let plotlyPromise;
 let activeRun;
 let busy = false;
@@ -81,14 +86,13 @@ function designRow(row, strategy, sources = activeRun.data.sources) {
 const draftKey = (gene, transcript = geneRow(gene).transcript) => `${gene}/${transcript}`;
 const geneDraft = (gene = activeRun.gene) => runDraft(activeRun.name)?.get(draftKey(gene));
 const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
-function baseline(gene = activeRun.gene, run = activeRun.run) {
-  const row = geneRow(gene);
+function baseline(gene = activeRun.gene, run = activeRun.run, row = designRow(geneRow(gene), run.strategy)) {
   if (run.strategy === 'native') return nativeDesign(row, activeRun.data.sources.region, nativeFlank);
   if (run.strategy === 'synthetic') return syntheticDesign(row, activeRun.data.syntheticConfig, syntheticOverrides(gene));
-  return designRow(row, run.strategy).designs[run.strategy];
+  return row.designs[run.strategy];
 }
-const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
-  runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
+const currentDesign = (gene = activeRun.gene, name = activeRun.name, row) =>
+  runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name], row);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
 const watermarkSettings = name => watermarks.get(name) ?? {coding: name !== 'native', noncoding: false, seed: '1'};
 const hasWatermark = ({coding, noncoding}) => coding || noncoding;
@@ -140,13 +144,9 @@ function sameLabelBoundary(left, right) {
 }
 
 function annotatedSegments() {
-  const design = currentDesign();
-  const insertions = new Set(Object.keys(design.events).map(Number));
-  const promoter = design.synthetic_parts?.selections.promoter;
-  const nativePromoterSpans = promoter?.id === 'native' ? design.nativePromoterSpans : [];
   const {strategy} = activeRun.run;
-  const {features, atacTracks} = designRow(geneRow(), strategy);
-  const segments = partitionSegments(design.retained, features, strategy, insertions, nativePromoterSpans, atacTracks);
+  const row = designRow(geneRow(), strategy);
+  const {segments, insertions} = partitionDesignSegments(currentDesign(activeRun.gene, activeRun.name, row), row, strategy);
   for (let index = 1; index < segments.length; index++) {
     const left = segments[index - 1], right = segments[index];
     const reason = left.end === right.start && insertions.has(right.start)
@@ -390,15 +390,60 @@ function renderStrategyTotals() {
   for (const control of designControls) {
     const name = control.dataset.design;
     const run = activeRun.data.runs[name];
-    const total = run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
+    const counts = new Map();
+    let total = 0;
+    for (const gene of run.genes) {
+      const row = designRow(geneRow(gene), run.strategy);
+      const design = currentDesign(gene, name, row);
+      designComposition(design, row, run.strategy, counts);
+      total += design.bp;
+    }
     const label = `${format.format(total)} bp`;
     const scope = `${run.genes.length} genes`;
-    control.textContent = label;
     control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${scope}, ${label}`);
+    renderCompositionBar(control, label, counts, total);
     totals.set(name, total);
   }
   return totals;
 }
+
+function renderCompositionBar(control, totalLabel, counts, total) {
+  let bar = control.querySelector('.composition-bar');
+  if (!bar) {
+    const label = document.createElement('span');
+    label.className = 'design-bp';
+    bar = document.createElement('span');
+    bar.className = 'composition-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    control.replaceChildren(label, bar);
+  }
+  control.querySelector('.design-bp').textContent = totalLabel;
+  const entries = Object.entries(compositionLabels).filter(([category]) => counts.get(category) > 0);
+  const description = entries.map(([category, label]) => `${label} · ${format.format(counts.get(category))} bp`);
+  const title = description.join('\n');
+  if (control.title === title) return;
+  control.title = title;
+  control.setAttribute('aria-description', description.join('. '));
+  bar.replaceChildren(...entries.map(([category], index) => {
+    const segment = document.createElement('span');
+    segment.dataset.category = category;
+    segment.dataset.bp = counts.get(category);
+    segment.style.width = `${counts.get(category) / total * 100}%`;
+    segment.style.background = segmentColors[category];
+    segment.title = description[index];
+    return segment;
+  }));
+}
+
+const compositionLegend = $('composition-legend');
+for (const [category, label] of Object.entries(compositionLabels)) {
+  const item = document.createElement('span');
+  item.className = 'composition-key';
+  item.style.setProperty('--segment-color', segmentColors[category]);
+  item.textContent = label;
+  compositionLegend.append(item);
+}
+compositionLegend.hidden = false;
 
 function renderAtacControls() {
   const controls = $('inclusive-atac-controls');
@@ -1011,7 +1056,8 @@ async function refreshWatermark() {
     const row = designRow(geneRow(), run.strategy);
     try {
       const design = currentDesign();
-      const preview = await assembleGene(row, run.strategy, design, readReference, {...settings, run: name});
+      const preview = await assembleGene(row, run.strategy, design, readReference,
+        {...settings, run: run.watermark_namespace ?? name});
       if (request !== watermarkRequest) return;
       watermarkPreview = preview;
     } catch (error) {

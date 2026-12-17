@@ -49,3 +49,25 @@ export function partitionSegments(intervals, features, strategy, insertions = ne
   }
   return segments;
 }
+
+export function partitionDesignSegments(design, {features, atacTracks}, strategy) {
+  const insertions = new Set(Object.keys(design.events).map(Number));
+  const nativePromoterSpans = design.synthetic_parts?.selections.promoter.id === 'native' ? design.nativePromoterSpans : [];
+  return {insertions, segments: partitionSegments(design.retained, features, strategy, insertions, nativePromoterSpans, atacTracks)};
+}
+
+const insertedCategories = {promoter: 'pls', utr5: 'utr5'};
+
+export function designComposition(design, gene, strategy, totals) {
+  const {segments} = partitionDesignSegments(design, gene, strategy);
+  for (const {category, start, end} of segments) {
+    const key = category === 'native-promoter' ? 'pls' : category;
+    totals.set(key, (totals.get(key) ?? 0) + end - start);
+  }
+  for (const events of Object.values(design.events)) {
+    for (const event of events) {
+      const key = insertedCategories[event.field] ?? 'synthetic';
+      totals.set(key, (totals.get(key) ?? 0) + event.sequence.length);
+    }
+  }
+}

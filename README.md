@@ -1,6 +1,6 @@
 # Parts Genome
 
-Chromosome 21 minimisation designs for the 27 coding genes with HAP‑1 Toronto fitness below −0.4 in hg38 chr21:12,000,001–46,709,983. [Open the dashboard](https://eit-gbi.github.io/parts-genome/)
+Chromosome 21 minimisation designs for 26 coding genes with HAP‑1 Toronto fitness below −0.4 in hg38 chr21:12,000,001–46,709,983. The cohort excludes B3GALT5. [Open the dashboard](https://eit-gbi.github.io/parts-genome/)
 
 The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
 
@@ -12,13 +12,13 @@ Native uses the same genes and order as MiniECv3. Each continuous hg38 interval 
 
 Core and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
-Core restores every annotated 5′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. The default 6-gene run gains 2,314 bp of 5′ UTR and 417 bp net of intron flanks. The default 27-gene run gains 7,611 bp of 5′ UTR and 1,213 bp net of intron flanks.
+Core restores every annotated 5′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. The default 6-gene run gains 2,314 bp of 5′ UTR and 417 bp net of intron flanks. The default 26-gene run gains 7,277 bp of 5′ UTR and 1,013 bp net of intron flanks.
 
 ## Synthetic elements and gene statistics
 
 Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The retained segment strip shows the selected parts in FASTA order with their lengths in bp. The FASTA, BED, mapping TSV and manifest reflect the same selections.
 
-Each strategy block displays the current sum across its genes. Segment edits, Undo, selected isoforms and Synthetic element choices update the totals. Run-specific edits stay with their design; shared isoform selections update every affected run.
+Each strategy block displays the current sum across its genes and a stacked bar showing the share of CDS, UTRs and other sequence categories. Hover over a segment for its bp count. Segment edits, Undo, selected isoforms and Synthetic element choices update the totals. Run-specific edits stay with their design. Shared isoform selections update every affected run.
 
 Promoter defaults use the gene's endogenous TPM. URB1 and HLCS default to minCMV (Weak, 0–<10 TPM). YBEY and CHAF1B default to PGK1 (Medium, 10–100 TPM). SOD1 and GART default to CMV (Strong, >100 TPM). The menu also offers EF1α (Strong), UBC (Medium), and the previous promoter options. Cassette TPM remains unmeasured. **Promoter evidence** and the export manifest include fragment sources and assay context. [Evidence review](docs/promoter-evidence.md)
 
@@ -38,7 +38,7 @@ Match sequencing reads covering a listed site to the expected marked and referen
 
 ## Data
 
-The packaged snapshot contains seven baseline runs, 82 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans were generated from the regional dashboard's fixed 27-gene cohort.
+The packaged snapshot contains seven baseline runs, 74 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans come from the regional dashboard.
 
 The combined baseline download has one folder per run. Native contains one stitched FASTA record. The other runs contain one FASTA record per gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record. [UCSC hg38 chromosome FASTA](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/)
 

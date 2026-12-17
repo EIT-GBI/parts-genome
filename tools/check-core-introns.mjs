@@ -41,9 +41,9 @@ const snapshot = await json('dashboard.json');
 const updated = withCoreRunTotals(snapshot);
 const affected = run => updated.runs[run].genes.filter(gene => updated.genes[gene] !== snapshot.genes[gene]).length;
 assert.equal(affected('core-six'), 6);
-assert.equal(affected('core-27'), 27);
+assert.equal(affected('core-26'), 26);
 assert.equal(updated.runs['core-six'].bp, 29721);
-assert.equal(updated.runs['core-27'].bp, 138259);
+assert.equal(updated.runs['core-26'].bp, 124605);
 for (const [name, run] of Object.entries(snapshot.runs)) {
   if (run.strategy !== 'core') assert.equal(updated.runs[name], run);
 }
@@ -77,5 +77,5 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
     if (row.designs.native) assert.equal(restored.designs.native, row.designs.native);
   }
 }
-assert.equal(restoredUtrCount, 79);
-console.log('Verified full Core 5′ UTR retention for all 82 isoforms and updated lengths for both Core runs.');
+assert.equal(restoredUtrCount, 71);
+console.log('Verified full Core 5′ UTR retention for all 74 isoforms and updated lengths for both Core runs.');

@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=native-loci">
-  <script type="module" src="./assets/workbench.js?v=core-full-utr5"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=strategy-composition">
+  <script type="module" src="./assets/workbench.js?v=strategy-composition"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
-      <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=core-full-utr5">Download all 7 designs</a>
+      <a download href="./downloads/genes.csv?v=core-26">Gene list CSV</a>
+      <a id="export-all" download href="./downloads/all.zip?v=core-26">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -22,7 +22,7 @@
           <th scope="col">Strategy</th>
           <th scope="col">3 genes</th>
           <th scope="col">6 genes</th>
-          <th scope="col">27 genes</th>
+          <th scope="col">26 genes</th>
         </tr>
       </thead>
       <tbody>
@@ -79,10 +79,10 @@
               <a download href="./downloads/core-six.zip?v=core-full-utr5" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
-          <td class="design" data-run="core-27">
-            <button type="button" class="design-trigger" data-design="core-27" aria-controls="refinement" aria-expanded="false" aria-label="Core, 27 genes, 138,259 bp">138,259 bp</button>
+          <td class="design" data-run="core-26">
+            <button type="button" class="design-trigger" data-design="core-26" aria-controls="refinement" aria-expanded="false" aria-label="Core, 26 genes, 124,605 bp">124,605 bp</button>
             <div class="design-links">
-              <a download href="./downloads/core-27.zip?v=core-full-utr5" aria-label="Core, 27 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/core-26.zip" aria-label="Core, 26 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
         </tr>
@@ -99,6 +99,9 @@
         </tr>
       </tbody>
     </table>
+    <div id="composition-legend" class="composition-legend" hidden>
+      <span>Composition (% of bp)</span>
+    </div>
     <section id="refinement" aria-labelledby="draft-title" hidden>
       <div class="draft-bar">
         <h2 id="draft-title"></h2>
