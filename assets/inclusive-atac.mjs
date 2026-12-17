@@ -8,8 +8,8 @@ export function inclusiveWithAtac(row, ids, catalogue, {padding, chromosomeBp}) 
 
   const {designs, features, locus: [start, end]} = row;
   const hap1 = ids.has(hap1Source.id) ? features.ATAC : null;
-  const added = catalogue.filter(source => ids.has(source.id)).map(({label, intervals}) => ({
-    label, peaks: intervals.filter(([left, right]) => left < end && start < right),
+  const added = catalogue.filter(source => ids.has(source.id)).map(({id, label, intervals}) => ({
+    id, label, peaks: intervals.filter(([left, right]) => left < end && start < right),
   }));
   const peaks = mergeSpans([...(hap1 ?? []), ...added.flatMap(source => source.peaks)]);
   const padded = peaks.map(([left, right]) => [Math.max(0, left - padding), Math.min(chromosomeBp, right + padding)]);

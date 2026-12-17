@@ -1,9 +1,9 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=inclusive-atac-sources';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=detailed-atac';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
-import {availableTracks, layoutTracks} from './track-folding.mjs?v=inclusive-atac-sources';
-import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=inclusive-atac-sources';
+import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
+import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
 import {zipFiles} from './zip.mjs';
 
 const $ = id => document.getElementById(id);

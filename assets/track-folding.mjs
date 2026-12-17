@@ -2,11 +2,13 @@ export const additionalTracks = {
   re2g: {label: 'rE2G', trace: 'rE2G association'},
   rna: {label: 'HAP1 RNA-seq', trace: 'HAP1 RNA-seq'},
   atac: {label: 'HAP1 ATAC', trace: 'HAP1 ATAC'},
-  otherAtac: {label: 'Added ATAC', trace: 'Added ATAC'},
 };
 
 export function availableTracks(figure) {
-  return Object.entries(additionalTracks).filter(([, {trace}]) => figure.data.some(item => item.name === trace));
+  const standard = Object.entries(additionalTracks).filter(([, {trace}]) => figure.data.some(item => item.name === trace));
+  const extra = figure.data.filter(trace => trace.meta?.atacSourceId).map(({name, meta}) =>
+    [`atac-${meta.atacSourceId}`, {label: name, trace: name}]);
+  return [...standard, ...extra];
 }
 
 export function layoutTracks(source, folded, range) {

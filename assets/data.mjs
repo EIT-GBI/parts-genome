@@ -1,6 +1,6 @@
 import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-minimal-flanks';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
-import {addAtacTrack, addPeakSourcesTrack} from './atac-track.mjs?v=inclusive-atac-sources';
+import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -60,11 +60,18 @@ export async function loadTracks(gene, strategy, transcript, selectedRow) {
   signal.y = points.map(([, value]) => value);
   if (strategy === 'inclusive') {
     const {hap1, added} = selectedRow?.atacTracks ?? {hap1: row.features.ATAC, added: []};
-    if (hap1) {
-      const {genes} = await load('hap1-atac-signal.json?v=hap1-atac-track');
-      addAtacTrack(figure, genes[gene], hap1);
+    const [hap1Signal, ...extraSignals] = await Promise.all([
+      hap1 ? load('hap1-atac-signal.json?v=hap1-atac-track') : null,
+      ...added.map(({id}) => load(`atac-signal/${encodeURIComponent(id)}.json?v=detailed-atac`)),
+    ]);
+    if (hap1Signal) {
+      const {rpm, ...coverage} = hap1Signal.genes[gene];
+      addAtacTrack(figure, {...coverage, values: rpm}, hap1);
     }
-    if (added.length) addPeakSourcesTrack(figure, added);
+    for (const [index, {genes, source}] of extraSignals.entries()) {
+      const {id, label, peaks} = added[index];
+      addAtacTrack(figure, genes[gene], peaks, {sourceId: id, label: `${label} ATAC`, unit: source.unit});
+    }
   }
   return figure;
 }
