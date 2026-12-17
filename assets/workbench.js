@@ -1,10 +1,10 @@
 import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=native-region';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=watermark-toggles';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
-import {watermarkSubstitutions} from './watermark.mjs?v=watermark-bases';
+import {watermarkSubstitutions} from './watermark.mjs?v=watermark-toggles';
 import {readZipEntries, zipFiles} from './zip.mjs?v=native-region';
 
 const $ = id => document.getElementById(id);
@@ -28,6 +28,10 @@ const watermarkBadges = new Map([...designControls].map(control => {
   control.closest('td').querySelector('.design-links').append(badge);
   return [control.dataset.design, badge];
 }));
+const watermarkToggles = [
+  {button: $('toggle-watermark'), mode: 'coding', label: 'CDS', kind: 'CDS'},
+  {button: $('toggle-noncoding-watermark'), mode: 'noncoding', label: 'non-coding', kind: 'noncoding'},
+];
 const syntheticControls = document.querySelectorAll('[data-synthetic-part]');
 const plotlyUrl = new URL('./plotly.min.js', import.meta.url).href;
 const retainedTrackName = 'Retained sequence';
@@ -81,8 +85,9 @@ const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy ==
 const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
   runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
-const watermarkSettings = name => watermarks.get(name) ?? {enabled: name !== 'native', seed: '1'};
-const runHasChanges = (name, run) => !run.reference_span && (watermarkSettings(name).enabled ||
+const watermarkSettings = name => watermarks.get(name) ?? {coding: name !== 'native', noncoding: false, seed: '1'};
+const hasWatermark = ({coding, noncoding}) => coding || noncoding;
+const runHasChanges = (name, run) => !run.reference_span && (hasWatermark(watermarkSettings(name)) ||
   (run.strategy === 'inclusive' && !usesDefaultAtac(inclusiveAtacIds)) || run.genes.some(gene =>
   selectedIsoforms.has(gene) || runDraft(name)?.has(draftKey(gene)) ||
   (run.strategy === 'synthetic' && syntheticOverrides(gene))));
@@ -96,8 +101,8 @@ function formatWatermarkChange({hg38, from, to}) {
   return `chr21:${format.format(hg38 + 1)} ${from} → ${to}`;
 }
 
-function watermarkTooltip(seed) {
-  const changes = activeMarkers().flatMap(watermarkSubstitutions);
+function watermarkTooltip(seed, markers = activeMarkers()) {
+  const changes = markers.flatMap(watermarkSubstitutions);
   const limit = 12;
   return [`${activeRun.gene} · Seed ${seed} · hg38 forward strand`,
     ...changes.slice(0, limit).map(formatWatermarkChange),
@@ -459,29 +464,36 @@ function renderDraft() {
   $('delete-segment').disabled = busy || native || !selectedSegment;
   $('undo').disabled = busy || !geneDraft();
   const settings = watermarkSettings(activeRun.name);
-  const toggle = $('toggle-watermark');
-  toggle.disabled = busy;
-  toggle.setAttribute('aria-pressed', String(settings.enabled));
-  toggle.textContent = settings.enabled ? 'Remove watermark' : 'Add watermark';
   $('watermark-seed').disabled = busy;
   $('export-draft').disabled = busy;
   const status = $('watermark-status');
   const summary = watermarkPreview?.manifest.watermark;
-  const skippedCds = summary && !summary.cds.translation_preserved && summary.cds.annotated_bp;
-  const tags = summary?.noncoding;
-  const chunkCount = tags && tags.tagged_chunks !== tags.eligible_chunks
-    ? `${tags.tagged_chunks}/${tags.eligible_chunks}` : tags?.tagged_chunks;
-  status.textContent = summary
-    ? `${summary.cds.substitutions} CDS substitutions · ${chunkCount} non-coding tags${skippedCds ? ' · CDS skipped' : ''}`
-    : '';
+  const counts = [];
+  if (summary && settings.coding) {
+    const {substitutions, translation_preserved, annotated_bp} = summary.cds;
+    counts.push(!translation_preserved && annotated_bp ? 'CDS skipped' : `${substitutions} CDS substitutions`);
+  }
+  if (summary && settings.noncoding) {
+    const {tagged_chunks, eligible_chunks} = summary.noncoding;
+    const chunkCount = tagged_chunks === eligible_chunks ? tagged_chunks : `${tagged_chunks}/${eligible_chunks}`;
+    counts.push(`${chunkCount} non-coding tags`);
+  }
+  status.textContent = counts.join(' · ');
   const tooltip = summary ? watermarkTooltip(settings.seed) : '';
-  toggle.title = tooltip || `Seed ${settings.seed}`;
+  for (const {button, mode, label, kind} of watermarkToggles) {
+    const enabled = settings[mode];
+    button.disabled = busy;
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = `${enabled ? 'Remove' : 'Add'} ${label} watermark`;
+    button.title = summary && enabled ? watermarkTooltip(settings.seed, activeMarkers().filter(mark => mark.kind === kind)) : '';
+  }
   status.title = summary ? `${tooltip}\nWatermark ID ${summary.id}` : '';
   for (const [name, badge] of watermarkBadges) {
-    const {enabled, seed} = watermarkSettings(name);
+    const settings = watermarkSettings(name);
+    const enabled = hasWatermark(settings);
     badge.hidden = !enabled;
     const selected = name === activeRun.name && tooltip;
-    badge.title = enabled ? (selected || `Seed ${seed} · Open the design to see gene substitutions`) : '';
+    badge.title = enabled ? (selected || `Seed ${settings.seed} · Open the design to see gene substitutions`) : '';
   }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
   renderAtacControls();
@@ -986,13 +998,13 @@ document.addEventListener('keydown', event => {
 async function refreshWatermark() {
   const request = ++watermarkRequest;
   const {name, run} = activeRun;
-  const {enabled, seed} = watermarkSettings(name);
+  const settings = watermarkSettings(name);
   watermarkPreview = undefined;
-  if (enabled) {
+  if (hasWatermark(settings)) {
     const row = designRow(geneRow(), run.strategy);
     try {
       const design = currentDesign();
-      const preview = await assembleGene(row, run.strategy, design, readReference, {run: name, seed});
+      const preview = await assembleGene(row, run.strategy, design, readReference, {...settings, run: name});
       if (request !== watermarkRequest) return;
       watermarkPreview = preview;
     } catch (error) {
@@ -1015,14 +1027,15 @@ function setWatermark(settings) {
 
 const inputSeed = () => $('watermark-seed').value.trim() || '1';
 
-$('toggle-watermark').addEventListener('click', () => {
-  const {enabled} = watermarkSettings(activeRun.name);
-  setWatermark({enabled: !enabled, seed: inputSeed()});
-});
+for (const {button, mode} of watermarkToggles) {
+  button.addEventListener('click', () => {
+    const settings = watermarkSettings(activeRun.name);
+    setWatermark({...settings, [mode]: !settings[mode], seed: inputSeed()});
+  });
+}
 $('watermark-seed').addEventListener('input', () => {
-  const {enabled} = watermarkSettings(activeRun.name);
-  const settings = {enabled, seed: inputSeed()};
-  if (enabled) setWatermark(settings);
+  const settings = {...watermarkSettings(activeRun.name), seed: inputSeed()};
+  if (hasWatermark(settings)) setWatermark(settings);
   else watermarks.set(activeRun.name, settings);
 });
 $('watermark-seed').addEventListener('change', event => {
@@ -1044,11 +1057,11 @@ async function buildRunFiles(name, data) {
     const parts = run.strategy === 'synthetic' ? syntheticSelections.get(key) : undefined;
     if (selectedIsoforms.has(gene) || edits.length || parts) choices[gene] = {transcript, edits, parts};
   }
-  const {enabled, seed} = watermarkSettings(name);
+  const settings = watermarkSettings(name);
   const sources = run.strategy === 'inclusive' ? {...data.sources,
     atac: inclusiveAtacProvenance(data.sources.atac, inclusiveAtacIds, atacCatalogue ?? [])} : data.sources;
   const selectedGene = async (gene, transcript) => designRow(await loadGene(gene, transcript), run.strategy, data.sources);
-  return exportRun(name, run, sources, choices, selectedGene, readReference, {seed: enabled ? seed : undefined, synthetic: data.syntheticConfig});
+  return exportRun(name, run, sources, choices, selectedGene, readReference, {...settings, synthetic: data.syntheticConfig});
 }
 
 function downloadZip(name, files) {

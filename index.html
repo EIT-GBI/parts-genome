@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
   <link rel="stylesheet" href="./assets/style.css?v=native-region">
-  <script type="module" src="./assets/workbench.js?v=watermark-bases"></script>
+  <script type="module" src="./assets/workbench.js?v=watermark-toggles"></script>
 </head>
 <body>
   <header>
@@ -157,7 +157,8 @@
           </div>
           <button id="export-draft" type="button" disabled>Download ZIP</button>
           <div id="watermark-controls" class="controls">
-            <button id="toggle-watermark" type="button" aria-pressed="false" disabled>Add watermark</button>
+            <button id="toggle-watermark" type="button" aria-pressed="false" disabled>Add CDS watermark</button>
+            <button id="toggle-noncoding-watermark" type="button" aria-pressed="false" disabled>Add non-coding watermark</button>
             <label>Seed <input id="watermark-seed" type="text" value="1" size="8" maxlength="64" spellcheck="false"></label>
             <span id="watermark-status" class="muted" role="status"></span>
           </div>

@@ -125,15 +125,18 @@ function makeTag(part, segment, reference, sequence, random) {
   return undefined;
 }
 
-export function watermarkGene(gene, strategy, components, reference, id) {
+export function watermarkGene(gene, strategy, components, reference, id, {coding = true, noncoding = false, randomId = id} = {}) {
   const sequence = [...reference];
-  const random = seededRandom(id);
+  const random = seededRandom(randomId);
   const markers = [];
-  const cds = makeCdsMarks(gene, components, reference, sequence, random, markers);
+  const cds = coding ? makeCdsMarks(gene, components, reference, sequence, random, markers)
+    : {status: 'disabled', substitutions: 0};
   const native = components.filter(part => part.kind === 'native');
   const insertions = new Set(components.filter(part => part.kind === 'synthetic').map(part => part.sourceStart));
-  const chunks = partitionSegments(native.map(part => [part.sourceStart, part.sourceEnd]), gene.features, strategy, insertions)
-    .filter(chunk => chunk.category !== 'cds' && chunk.end - chunk.start > 500);
+  const chunks = noncoding
+    ? partitionSegments(native.map(part => [part.sourceStart, part.sourceEnd]), gene.features, strategy, insertions)
+      .filter(chunk => chunk.category !== 'cds' && chunk.end - chunk.start > 500)
+    : [];
   const missed = [];
   for (const chunk of chunks) {
     const part = native.find(({sourceStart, sourceEnd}) => sourceStart <= chunk.start && chunk.end <= sourceEnd);
@@ -159,7 +162,8 @@ export function watermarkGene(gene, strategy, components, reference, id) {
   return {
     sequence: marked, markers: byPosition,
     summary: {
-      id, version: watermarkVersion, cds, noncoding: {eligible_chunks: chunks.length, tagged_chunks: chunks.length - missed.length, missed},
+      id, version: watermarkVersion, cds,
+      noncoding: {enabled: noncoding, eligible_chunks: chunks.length, tagged_chunks: chunks.length - missed.length, missed},
     },
   };
 }

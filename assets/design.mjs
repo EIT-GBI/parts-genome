@@ -1,5 +1,5 @@
 import {syntheticDesign} from './synthetic.mjs?v=promoter-categories';
-import {watermarkGene, watermarkVersion} from './watermark.mjs';
+import {watermarkGene, watermarkVersion} from './watermark.mjs?v=watermark-toggles';
 
 export function mergeSpans(spans) {
   const result = [];
@@ -160,12 +160,14 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
   const reference = dna.join('');
   if (reference.length !== design.bp || /[^ACGTN]/.test(reference)) throw new Error(`${contig} failed sequence validation.`);
   let marks;
-  if (watermark) {
-    const id = (await sha256(JSON.stringify([
+  const {coding = true, noncoding = false} = watermark ?? {};
+  if (watermark && (coding || noncoding)) {
+    const randomId = (await sha256(JSON.stringify([
       watermarkVersion, watermark.seed, watermark.run, gene.gene, gene.transcript, design.retained,
       await sha256(reference),
     ]))).slice(0, 32);
-    marks = watermarkGene(gene, strategy, components, reference, id);
+    const id = coding && noncoding ? randomId : (await sha256(JSON.stringify([randomId, coding, noncoding]))).slice(0, 32);
+    marks = watermarkGene(gene, strategy, components, reference, id, {coding, noncoding, randomId});
     for (const mark of marks.markers) {
       bed.push([contig, mark.start, mark.end, `Watermark_${mark.kind}`, 0, '.']);
     }
@@ -187,8 +189,9 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
 
 const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
 
-export async function exportRun(name, run, sources, choices, loadGene, readReference, {seed, synthetic} = {}) {
-  const watermark = seed === undefined ? undefined : {seed, run: name};
+export async function exportRun(name, run, sources, choices, loadGene, readReference,
+  {seed, coding = true, noncoding = false, synthetic} = {}) {
+  const watermark = seed !== undefined && (coding || noncoding) ? {seed, coding, noncoding, run: name} : undefined;
   const genes = await Promise.all(run.genes.map(async symbol => {
     const {transcript, edits = [], parts} = choices[symbol] ?? {};
     const gene = await loadGene(symbol, transcript);
@@ -209,7 +212,7 @@ export async function exportRun(name, run, sources, choices, loadGene, readRefer
     orientation: 'hg38 reference forward. Each FASTA record contains one gene design.',
   };
   const columns = ['contig','start','end','kind','hg38_chrom','hg38_start','hg38_end','annotation'];
-  if (watermark) manifest.watermark = {version: watermarkVersion, seed};
+  if (watermark) manifest.watermark = {version: watermarkVersion, seed, coding, noncoding};
   const files = {
     [`${name}.fa`]: genes.map(gene => gene.fasta).join(''),
     [`${name}.bed`]: tsv(genes.flatMap(gene => gene.bed)),

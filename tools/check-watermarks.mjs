@@ -27,9 +27,9 @@ let runs = 0;
 for (const [name, run] of Object.entries(data.runs)) {
   if (run.reference_span) continue;
   const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference, {synthetic});
-  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
-  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
-  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027', synthetic});
+  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
+  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
+  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027', noncoding: true, synthetic});
   assert.deepEqual(marked, repeated);
   assert.notEqual(marked[`${name}.fa`], changed[`${name}.fa`]);
   assert.equal(baseline[`${name}.mapping.tsv`], marked[`${name}.mapping.tsv`]);
@@ -72,6 +72,35 @@ for (const [name, run] of Object.entries(data.runs)) {
     assert.equal(observed[i].size, cds.substitutions + 6 * noncoding.tagged_chunks);
     assert.equal([...original[i]].filter((base, j) => base !== withMarks[i][j]).length, observed[i].size);
   }
+  const seed = '2026';
+  const codingOnly = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed, synthetic});
+  const noncodingOnly = await exportRun(name, run, data.sources, {}, loadGene, readReference,
+    {seed, coding: false, noncoding: true, synthetic});
+  const unmarked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed, coding: false, synthetic});
+  assert.deepEqual(unmarked, baseline);
+  for (const [files, kind] of [[codingOnly, 'CDS'], [noncodingOnly, 'noncoding']]) {
+    const {watermark, sequences: markedGenes} = JSON.parse(files['manifest.json']);
+    assert.equal(watermark.coding, kind === 'CDS');
+    assert.equal(watermark.noncoding, kind === 'noncoding');
+    const sequence = sequences(files[`${name}.fa`]);
+    const sites = markedGenes.map(() => new Set());
+    for (const row of files['watermark.tsv'].trim().split('\n').slice(1)) {
+      const columns = row.split('\t');
+      assert.equal(columns[2], kind);
+      const i = index.get(columns[0]);
+      for (const j of columns[11].split(',').map(Number)) {
+        sites[i].add(j);
+        assert.notEqual(sequence[i][j], original[i][j]);
+        if (kind === 'CDS') assert.equal(sequence[i][j], withMarks[i][j]);
+      }
+    }
+    for (const [i, {watermark: geneWatermark}] of markedGenes.entries()) {
+      assert.notEqual(geneWatermark.id, manifest.sequences[i].watermark.id);
+      assert.equal([...original[i]].filter((base, j) => base !== sequence[i][j]).length, sites[i].size);
+      if (kind === 'CDS') assert.equal(sites[i].size, manifest.sequences[i].watermark.cds.substitutions);
+      else assert.equal(sites[i].size, 6 * geneWatermark.noncoding.tagged_chunks);
+    }
+  }
   records += manifest.sequences.length;
   runs++;
 }
@@ -82,7 +111,7 @@ for (const [symbol, {options}] of Object.entries(data.isoforms)) {
     const gene = await loadGene(symbol, transcript);
     if (gene.designs.native) assert.deepEqual(gene.designs.native.retained, [gene.locus]);
     const design = refineDesign(gene, 'core', []);
-    const row = await assembleGene(gene, 'core', design, readReference, {run: 'core-27', seed: 'isoforms'});
+    const row = await assembleGene(gene, 'core', design, readReference, {run: 'core-27', seed: 'isoforms', noncoding: true});
     assert.equal(row.manifest.watermark.noncoding.tagged_chunks, row.manifest.watermark.noncoding.eligible_chunks);
     isoforms++;
   }
@@ -98,7 +127,7 @@ assert.equal(partial.manifest.watermark.cds.substitutions, 0);
 const features = {Exon: [], CDS: [], '5′ UTR': [], '3′ UTR': [], Promoter: [], rE2G: [], ATAC: []};
 const chunk = length => watermarkGene({features, strand: '+'}, 'core',
   [{kind: 'native', start: 0, end: length, sourceStart: 100, sourceEnd: 100 + length}],
-  'ACGT'.repeat(126).slice(0, length), 'dd3a22131fd65bd53d9ce0ff07b2a3eb').summary.noncoding;
+  'ACGT'.repeat(126).slice(0, length), 'dd3a22131fd65bd53d9ce0ff07b2a3eb', {noncoding: true}).summary.noncoding;
 assert.equal(chunk(500).tagged_chunks, 0);
 assert.equal(chunk(501).tagged_chunks, 1);
-console.log(`Verified ${runs} watermarked runs, ${records} distinct marked sequences, ${tags.size} non-coding tags, and ${isoforms} isoforms.`);
+console.log(`Verified all watermark modes across ${runs} runs, ${records} distinct marked sequences, ${tags.size} non-coding tags, and ${isoforms} isoforms.`);
