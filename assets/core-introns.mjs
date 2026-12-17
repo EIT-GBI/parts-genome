@@ -1,4 +1,4 @@
-import {mergeSpans} from './design.mjs';
+import {mergeSpans} from './segments.mjs?v=synthetic-intron-flanks';
 
 const exonBlockLimit = 1000;
 const flankBp = 100;
@@ -44,24 +44,27 @@ function shortestFlankPlan(group, exons) {
   return best[0].spans;
 }
 
-export function withCoreIntrons(gene) {
-  const core = gene.designs.core;
-  if (!core) return gene;
-  const exons = gene.features.Exon;
+export function retainIntronFlanks(retained, exons) {
   const groups = [];
   for (const [index, [start, end]] of exons.entries()) {
-    const bp = overlapLength(core.retained, start, end);
+    const bp = overlapLength(retained, start, end);
     if (!bp) continue;
     const group = groups.at(-1);
     const previous = group?.at(-1);
     const exon = {index, start, end, bp};
-    if (previous && !overlapLength(core.retained, previous.end, start)) group.push(exon);
+    if (previous && !overlapLength(retained, previous.end, start)) group.push(exon);
     else groups.push([exon]);
   }
 
   const flanks = groups.flatMap(group => shortestFlankPlan(group, exons));
-  if (!flanks.length) return gene;
-  const retained = mergeSpans([...core.retained, ...flanks]);
+  return flanks.length ? mergeSpans([...retained, ...flanks]) : retained;
+}
+
+export function withCoreIntrons(gene) {
+  const core = gene.designs.core;
+  if (!core) return gene;
+  const retained = retainIntronFlanks(core.retained, gene.features.Exon);
+  if (retained === core.retained) return gene;
   const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);
   return {...gene, designs: {...gene.designs, core: {
     ...core, retained, native_bp: native, bp: native + core.added_bp, intervals: retained.length,

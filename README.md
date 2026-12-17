@@ -4,9 +4,9 @@ Chromosome 21 minimisation designs for the 27 coding genes with HAP‑1 Toronto 
 
 The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
 
-## Core exon junctions
+## Core and Synthetic exon junctions
 
-Core groups consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, Core retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
+Core and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
 ## Synthetic elements and gene statistics
 

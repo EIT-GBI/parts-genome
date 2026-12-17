@@ -1,7 +1,7 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=core-100bp-flanks';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=watermark-toggles';
-import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
-import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-intron-flanks';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=synthetic-intron-flanks';
+import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
+import {partitionSegments} from './segments.mjs?v=synthetic-intron-flanks';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
 import {watermarkSubstitutions} from './watermark.mjs?v=watermark-toggles';

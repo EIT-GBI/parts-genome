@@ -22,6 +22,36 @@ async function readReference(start, end) {
 }
 const reverseComplement = seq => [...seq].reverse().map(base => ({A: 'T', C: 'G', G: 'C', T: 'A'})[base]).join('');
 const fastaDna = fasta => fasta.trim().split('\n').slice(1).join('');
+const spanLength = spans => spans.reduce((sum, [start, end]) => sum + end - start, 0);
+const covered = (spans, start, end) => spans.reduce((sum, [a, b]) =>
+  sum + Math.max(0, Math.min(end, b) - Math.max(start, a)), 0);
+
+function checkIntronFlanks(gene, original, retained) {
+  for (const [start, end] of original) assert.equal(covered(retained, start, end), end - start);
+  const exons = gene.features.Exon;
+  let intronBp = 0;
+  let previousRetainedEnd;
+  let blockBp = 0;
+  for (const [index, [start, end]] of exons.entries()) {
+    if (index) {
+      const intronStart = exons[index - 1][1];
+      intronBp += covered(retained, intronStart, start) - covered(original, intronStart, start);
+      if (start - intronStart > 200) {
+        assert.equal(covered(retained, intronStart + 100, start - 100), covered(original, intronStart + 100, start - 100));
+      }
+    }
+    const exonBp = covered(retained, start, end);
+    if (!exonBp) continue;
+    if (previousRetainedEnd !== undefined && !covered(retained, previousRetainedEnd, start)) {
+      blockBp += exonBp;
+      assert(blockBp < 1000, `${gene.gene}/${gene.transcript} joined exon limit`);
+    } else blockBp = exonBp;
+    previousRetainedEnd = end;
+  }
+  assert.equal(spanLength(retained) - spanLength(original), intronBp);
+  return intronBp;
+}
+
 assert.equal(config.stats.regionGenes, 216);
 assert.equal(config.stats.genes.SOD1.tpm.toFixed(2), '195.62');
 assert.equal(config.stats.genes.SOD1.ranks.Toronto, 4);
@@ -51,7 +81,8 @@ for (const [tpm, category] of [[0, 'weak'], [9.999, 'weak'], [10, 'medium'], [10
   assert.equal(promoterCategory(tpm), category);
 }
 assert.equal(syntheticDefaults('MISSING', config).selection.promoter, 'native');
-assert.equal(run.bp, 17725);
+assert.equal(run.bp, 20508);
+const expectedIntronBp = {SOD1: 0, YBEY: 0, URB1: 1600, GART: 583, CHAF1B: 200, HLCS: 400};
 for (const symbol of run.genes) {
   const {selection, guidance} = syntheticDefaults(symbol, config);
   const [expectedPromoter, expectedCategory] = expectedDefaults[symbol];
@@ -61,12 +92,16 @@ for (const symbol of run.genes) {
   assert.equal(guidance.matched_promoter, expectedPromoter);
   assert.equal(guidance.target_category, expectedCategory);
   assert.equal(guidance.cassette_tpm, null);
+  const main = dashboard.genes[symbol];
+  assert.equal(checkIntronFlanks(main, main.features.CDS, syntheticDesign(main, config).retained), expectedIntronBp[symbol]);
   for (const {transcript} of snapshot.isoforms[symbol].options) {
     const gene = await loadGene(symbol, transcript);
-    assert.equal(syntheticDesign(gene, config).synthetic_parts.selections.promoter.id, expectedPromoter);
+    const design = syntheticDesign(gene, config);
+    assert.equal(design.synthetic_parts.selections.promoter.id, expectedPromoter);
+    checkIntronFlanks(gene, gene.features.CDS, design.retained);
     const baseline = syntheticDesign(gene, config, {promoter: 'native'});
-    assert.deepEqual(baseline.retained, gene.designs.synthetic.retained);
-    assert.equal(baseline.bp, gene.designs.synthetic.bp);
+    const nativeAdded = checkIntronFlanks(gene, gene.designs.synthetic.retained, baseline.retained);
+    assert.equal(baseline.bp, gene.designs.synthetic.bp + nativeAdded);
     assert.equal(baseline.synthetic_parts.selections.promoter.bp, 500);
     const [start] = baseline.nativePromoterSpans[0];
     const trimmed = refineDesign(gene, 'synthetic', [{action: 'remove', start: start + 1, end: start + 25}], baseline);
@@ -76,7 +111,7 @@ for (const symbol of run.genes) {
     assert.equal(promoter.reduce((bp, segment) => bp + segment.end - segment.start, 0), 475);
     const original = await assembleGene(gene, 'synthetic', gene.designs.synthetic, readReference);
     const copied = await assembleGene(gene, 'synthetic', baseline, readReference);
-    assert.equal(original.fasta, copied.fasta);
+    if (!nativeAdded) assert.equal(original.fasta, copied.fasta);
   }
 }
 
@@ -98,13 +133,12 @@ for (const symbol of ['SOD1', 'GART']) {
     const configured = syntheticDesign(gene, config, settings);
     const result = await assembleGene(gene, 'synthetic', refineDesign(gene, 'synthetic', [], configured), readReference);
     assert.equal(result.manifest.synthetic_parts.selections[field].id, option.id);
-    const refCds = (await Promise.all(gene.features.CDS.map(([a, b]) => readReference(a, b)))).join('').toUpperCase();
     const strandSequence = gene.strand === '-' ? reverseComplement(fastaDna(result.fasta)) : fastaDna(result.fasta);
     const [promoter, utr5, adapter, utr3] = syntheticFields.map(key => config.parts[key].find(part => part.id === settings[key]));
-    const coding = gene.strand === '-' ? reverseComplement(refCds) : refCds;
     if (promoter.id !== 'native') {
-      assert.deepEqual(configured.retained, gene.features.CDS);
-      assert.equal(strandSequence, promoter.sequence + utr5.sequence + adapter.sequence + coding + utr3.sequence);
+      const retainedSequence = (await Promise.all(configured.retained.map(([a, b]) => readReference(a, b)))).join('').toUpperCase();
+      const body = gene.strand === '-' ? reverseComplement(retainedSequence) : retainedSequence;
+      assert.equal(strandSequence, promoter.sequence + utr5.sequence + adapter.sequence + body + utr3.sequence);
     }
     assert.equal(fastaDna(result.fasta).length, configured.bp);
     assert.equal(result.mapping.at(-1)[2], configured.bp);
@@ -124,4 +158,4 @@ assert.equal(gart.synthetic_parts.guidance.matched_promoter, 'CMV');
 assert(gart.watermark.cds.translation_preserved);
 assert.equal(manifest.sequences.length, 6);
 assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'qualitative_cross_cell_category_matching');
-console.log('Verified the stats for 82 isoforms, default promoter choices, strand-aware component assembly and watermarked Synthetic export.');
+console.log('Verified the stats for 82 isoforms, Synthetic intron flanks, strand-aware component assembly and watermarked export.');

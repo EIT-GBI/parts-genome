@@ -1,3 +1,5 @@
+import {retainIntronFlanks} from './core-introns.mjs?v=synthetic-intron-flanks';
+
 export const syntheticFields = ['promoter', 'utr5', 'adapter', 'utr3'];
 const complement = {A: 'T', C: 'G', G: 'C', T: 'A'};
 const annotations = {
@@ -45,7 +47,7 @@ export function syntheticDesign(gene, config, overrides) {
   }));
   const {CDS: cds} = gene.features;
   const native = chosen.promoter.id === 'native';
-  const retained = native ? stock.retained : cds;
+  const retained = retainIntronFlanks(native ? stock.retained : cds, gene.features.Exon);
   const minus = gene.strand === '-';
   const low = cds[0][0];
   const high = cds.at(-1)[1];

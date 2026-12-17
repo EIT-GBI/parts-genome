@@ -1,5 +1,5 @@
-import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=core-100bp-flanks';
-import {withSyntheticRunTotals} from './synthetic.mjs?v=promoter-categories';
+import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=synthetic-intron-flanks';
+import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 
 const directory = new URL('../data/', import.meta.url);

@@ -1,16 +1,8 @@
-import {syntheticDesign} from './synthetic.mjs?v=promoter-categories';
+import {syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {watermarkGene, watermarkVersion} from './watermark.mjs?v=watermark-toggles';
+import {mergeSpans} from './segments.mjs?v=synthetic-intron-flanks';
 
-export function mergeSpans(spans) {
-  const result = [];
-  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
-    if (end <= start) continue;
-    const last = result.at(-1);
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else result.push([start, end]);
-  }
-  return result;
-}
+export {mergeSpans};
 
 const clipped = (spans, start, end) => mergeSpans(spans.map(([a, b]) => [Math.max(a, start), Math.min(b, end)]));
 const lengthOf = spans => spans.reduce((total, [a, b]) => total + b - a, 0);
