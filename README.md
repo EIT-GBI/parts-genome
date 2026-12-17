@@ -24,7 +24,7 @@ The part catalogue records a sequence source for each element. The promoter menu
 
 ## Sequence watermarking
 
-The six editable runs start with a seed of `1` and their watermark enabled. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Hover over purple marks to see the type of watermark and what it changes. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.
+The six editable runs start with a seed of `1` and their watermark enabled. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Hover over a purple mark to see the original and replacement bases at each affected hg38 position on the forward strand. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.
 
 The CDS target is one synonymous single-base change per 100 annotated coding bases, rounded to the nearest base and distributed across the transcript. The exporter verifies the complete annotated CDS translation and records the achieved count. An interrupted CDS is skipped. Every retained non-coding block longer than 500 bp receives a 31-base sequencing signature with six substitutions. Block annotations follow the selected isoform. The ZIP records the seed, sequence IDs and per-site reference and marked signatures in `manifest.json` and `watermark.tsv`. TSV positions are zero-based on the exported FASTA and hg38.
 

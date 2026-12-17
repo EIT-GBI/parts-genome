@@ -163,3 +163,14 @@ export function watermarkGene(gene, strategy, components, reference, id) {
     },
   };
 }
+
+export function watermarkSubstitutions(marker) {
+  return marker.sites.map(site => {
+    const offset = site - marker.signatureStart;
+    return {
+      hg38: marker.hg38Start + (site - marker.start),
+      from: marker.referenceSignature[offset],
+      to: marker.signature[offset],
+    };
+  });
+}

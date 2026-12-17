@@ -4,6 +4,7 @@ import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-cat
 import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
+import {watermarkSubstitutions} from './watermark.mjs?v=watermark-bases';
 import {readZipEntries, zipFiles} from './zip.mjs?v=native-region';
 
 const $ = id => document.getElementById(id);
@@ -31,7 +32,6 @@ const syntheticControls = document.querySelectorAll('[data-synthetic-part]');
 const plotlyUrl = new URL('./plotly.min.js', import.meta.url).href;
 const retainedTrackName = 'Retained sequence';
 const watermarkTrackName = 'Watermark sites';
-const watermarkExplanation = 'A watermark identifies the design in sequencing reads. It targets 1% of coding bases with synonymous substitutions that preserve the protein sequence and adds short tags to non-coding segments over 500 bp.';
 const segmentColors = {
   cds: '#9cbfe8',
   utr5: '#a6d4a3',
@@ -92,18 +92,24 @@ function coordinateRange(start, end) {
   return `${format.format(start + 1)}–${format.format(end)}`;
 }
 
+function formatWatermarkChange({hg38, from, to}) {
+  return `chr21:${format.format(hg38 + 1)} ${from} → ${to}`;
+}
+
 function watermarkTooltip(seed) {
-  return `${watermarkExplanation}\nSeed ${seed} makes the pattern reproducible.`;
+  const changes = activeMarkers().flatMap(watermarkSubstitutions);
+  const limit = 12;
+  return [`${activeRun.gene} · Seed ${seed} · hg38 forward strand`,
+    ...changes.slice(0, limit).map(formatWatermarkChange),
+    ...(changes.length === 0 ? ['0 substitutions'] : []),
+    ...(changes.length > limit ? [`${changes.length - limit} more substitutions in the marked regions and watermark.tsv`] : []),
+  ].join('\n');
 }
 
 function watermarkNotes(segment) {
   const marks = activeMarkers().filter(marker => marker.hg38Start < segment.end && segment.start < marker.hg38End);
-  const coding = marks.filter(marker => marker.kind === 'CDS').length;
-  const tags = marks.length - coding;
-  const notes = [];
-  if (coding) notes.push(`Watermark · ${coding} synonymous coding ${coding === 1 ? 'substitution' : 'substitutions'}. The protein sequence stays the same.`);
-  if (tags) notes.push(`Watermark · ${tags} non-coding sequencing ${tags === 1 ? 'tag' : 'tags'}. These tags help identify the design in reads.`);
-  return notes;
+  const changes = marks.flatMap(watermarkSubstitutions).filter(({hg38}) => segment.start <= hg38 && hg38 < segment.end);
+  return changes.length ? ['Watermark · hg38 forward strand', ...changes.map(formatWatermarkChange)] : [];
 }
 
 function sameLabelBoundary(left, right) {
@@ -457,7 +463,6 @@ function renderDraft() {
   toggle.disabled = busy;
   toggle.setAttribute('aria-pressed', String(settings.enabled));
   toggle.textContent = settings.enabled ? 'Remove watermark' : 'Add watermark';
-  toggle.title = watermarkTooltip(settings.seed);
   $('watermark-seed').disabled = busy;
   $('export-draft').disabled = busy;
   const status = $('watermark-status');
@@ -469,11 +474,14 @@ function renderDraft() {
   status.textContent = summary
     ? `${summary.cds.substitutions} CDS substitutions · ${chunkCount} non-coding tags${skippedCds ? ' · CDS skipped' : ''}`
     : '';
-  status.title = summary ? `${watermarkTooltip(settings.seed)}\nWatermark ID ${summary.id}` : '';
+  const tooltip = summary ? watermarkTooltip(settings.seed) : '';
+  toggle.title = tooltip || `Seed ${settings.seed}`;
+  status.title = summary ? `${tooltip}\nWatermark ID ${summary.id}` : '';
   for (const [name, badge] of watermarkBadges) {
     const {enabled, seed} = watermarkSettings(name);
     badge.hidden = !enabled;
-    badge.title = enabled ? watermarkTooltip(seed) : '';
+    const selected = name === activeRun.name && tooltip;
+    badge.title = enabled ? (selected || `Seed ${seed} · Open the design to see gene substitutions`) : '';
   }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
   renderAtacControls();
@@ -582,14 +590,10 @@ function watermarkTrackValues() {
   return {
     x: markers.map(mark => (mark.hg38Start + mark.hg38End) / 2),
     y: markers.map(() => 0),
-    customdata: markers.map(mark => {
-      const coding = mark.kind === 'CDS';
-      const location = mark.hg38End - mark.hg38Start === 1
-        ? format.format(mark.hg38End) : coordinateRange(mark.hg38Start, mark.hg38End);
-      return [coding ? 'Synonymous coding substitution' : 'Non-coding sequencing tag', location,
-        coding ? 'Changes one DNA base and preserves the protein sequence.'
-          : `${mark.sites.length} substitutions in a ${mark.end - mark.start} bp tag help identify the design in sequencing reads.`];
-    }),
+    customdata: markers.map(mark => [
+      mark.kind === 'CDS' ? 'Synonymous coding substitution' : 'Non-coding tag',
+      watermarkSubstitutions(mark).map(formatWatermarkChange).join('<br>'),
+    ]),
   };
 }
 
@@ -628,7 +632,7 @@ function drawTracks(viewer, range = trackEvidence.locus) {
   figure.data.push({
     name: watermarkTrackName, type: 'scatter', mode: 'markers', xaxis: 'x', yaxis: 'y',
     marker: {symbol: 'line-ns', color: '#753da1', size: 14, line: {color: '#753da1', width: 2}},
-    hovertemplate: '<b>Watermark</b><br>%{customdata[0]} · chr21:%{customdata[1]}<br>%{customdata[2]}<extra></extra>',
+    hovertemplate: '<b>Watermark</b><br>%{customdata[0]} · hg38 forward strand<br>%{customdata[1]}<extra></extra>',
     ...watermarkTrackValues(),
   });
   trackEvidence.shapes = figure.layout.shapes;
