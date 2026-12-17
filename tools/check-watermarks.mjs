@@ -23,7 +23,9 @@ const sequences = file => file.trim().split('>').slice(1).map(record => record.s
 const tags = new Set();
 const markedSequences = new Set();
 let records = 0;
+let runs = 0;
 for (const [name, run] of Object.entries(data.runs)) {
+  if (run.reference_span) continue;
   const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference, {synthetic});
   const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
   const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', synthetic});
@@ -71,6 +73,7 @@ for (const [name, run] of Object.entries(data.runs)) {
     assert.equal([...original[i]].filter((base, j) => base !== withMarks[i][j]).length, observed[i].size);
   }
   records += manifest.sequences.length;
+  runs++;
 }
 
 let isoforms = 0;
@@ -98,4 +101,4 @@ const chunk = length => watermarkGene({features, strand: '+'}, 'core',
   'ACGT'.repeat(126).slice(0, length), 'dd3a22131fd65bd53d9ce0ff07b2a3eb').summary.noncoding;
 assert.equal(chunk(500).tagged_chunks, 0);
 assert.equal(chunk(501).tagged_chunks, 1);
-console.log(`Verified all seven runs, ${records} distinct marked sequences, ${tags.size} non-coding tags, and ${isoforms} isoforms.`);
+console.log(`Verified ${runs} watermarked runs, ${records} distinct marked sequences, ${tags.size} non-coding tags, and ${isoforms} isoforms.`);

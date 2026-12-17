@@ -1,10 +1,10 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=detailed-atac';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=native-region';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=promoter-categories';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
-import {zipFiles} from './zip.mjs';
+import {readZipEntries, zipFiles} from './zip.mjs?v=native-region';
 
 const $ = id => document.getElementById(id);
 const format = new Intl.NumberFormat('en-GB');
@@ -17,9 +17,21 @@ const inclusiveAtacIds = new Set([hap1Source.id]);
 const foldedTracks = new Set();
 const panel = $('refinement');
 const designControls = document.querySelectorAll('[data-design]');
+const nativeDownload = document.querySelector('td[data-run="native"] .design-links a');
+const watermarkBadges = new Map([...designControls].map(control => {
+  const badge = document.createElement('span');
+  badge.className = 'watermark-badge';
+  badge.textContent = 'Watermarked';
+  badge.hidden = true;
+  badge.addEventListener('click', () => control.click());
+  control.closest('td').querySelector('.design-links').append(badge);
+  return [control.dataset.design, badge];
+}));
 const syntheticControls = document.querySelectorAll('[data-synthetic-part]');
 const plotlyUrl = new URL('./plotly.min.js', import.meta.url).href;
 const retainedTrackName = 'Retained sequence';
+const watermarkTrackName = 'Watermark sites';
+const watermarkExplanation = 'A watermark identifies the design in sequencing reads. It targets 1% of coding bases with synonymous substitutions that preserve the protein sequence and adds short tags to non-coding segments over 500 bp.';
 const segmentColors = {
   cds: '#9cbfe8',
   utr5: '#a6d4a3',
@@ -69,15 +81,29 @@ const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy ==
 const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
   runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
-const watermarkSettings = name => watermarks.get(name) ?? {enabled: true, seed: '1'};
-const runHasChanges = (name, run) => watermarkSettings(name).enabled ||
+const watermarkSettings = name => watermarks.get(name) ?? {enabled: name !== 'native', seed: '1'};
+const runHasChanges = (name, run) => !run.reference_span && (watermarkSettings(name).enabled ||
   (run.strategy === 'inclusive' && !usesDefaultAtac(inclusiveAtacIds)) || run.genes.some(gene =>
   selectedIsoforms.has(gene) || runDraft(name)?.has(draftKey(gene)) ||
-  (run.strategy === 'synthetic' && syntheticOverrides(gene)));
+  (run.strategy === 'synthetic' && syntheticOverrides(gene))));
 const activeMarkers = () => watermarkPreview?.markers ?? [];
 
 function coordinateRange(start, end) {
   return `${format.format(start + 1)}–${format.format(end)}`;
+}
+
+function watermarkTooltip(seed) {
+  return `${watermarkExplanation}\nSeed ${seed} makes the pattern reproducible.`;
+}
+
+function watermarkNotes(segment) {
+  const marks = activeMarkers().filter(marker => marker.hg38Start < segment.end && segment.start < marker.hg38End);
+  const coding = marks.filter(marker => marker.kind === 'CDS').length;
+  const tags = marks.length - coding;
+  const notes = [];
+  if (coding) notes.push(`Watermark · ${coding} synonymous coding ${coding === 1 ? 'substitution' : 'substitutions'}. The protein sequence stays the same.`);
+  if (tags) notes.push(`Watermark · ${tags} non-coding sequencing ${tags === 1 ? 'tag' : 'tags'}. These tags help identify the design in reads.`);
+  return notes;
 }
 
 function sameLabelBoundary(left, right) {
@@ -166,11 +192,6 @@ function plotShapes(previewBp) {
       shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: cut, x1: cut, y0: 0, y1: 1,
         line: {color: '#237369', width: 1.5}});
     }
-  }
-  for (const marker of activeMarkers()) {
-    const center = (marker.hg38Start + marker.hg38End) / 2;
-    shapes.push({type: 'line', xref: 'x', yref: 'y', x0: center, x1: center, y0: -.34, y1: .34,
-      line: {color: '#753da1', width: 1.5}});
   }
   return shapes;
 }
@@ -322,12 +343,9 @@ function renderSegments() {
     if (segment.category === 'native-promoter') control.textContent = 'Promoter';
     else control.textContent = segment.label === 'rE2G enhancer' ? 'Enhancer' : segment.label;
     const label = `${segment.description} · ${count.textContent} · chr21:${coordinateRange(segment.start, segment.end)}`;
-    const notes = boundaryNotes(segment);
-    const marks = activeMarkers().filter(marker => segment.start <= marker.hg38Start && marker.hg38End <= segment.end);
-    if (marks.length) {
-      tile.dataset.watermarked = '';
-      notes.push(marks[0].kind === 'CDS' ? `${marks.length} synonymous substitutions` : 'Non-coding sequencing tag');
-    }
+    const watermark = watermarkNotes(segment);
+    tile.toggleAttribute('data-watermarked', watermark.length > 0);
+    const notes = [...boundaryNotes(segment), ...watermark];
     control.title = [label, ...notes].join('\n');
     control.setAttribute('aria-label', label);
     if (notes.length) control.setAttribute('aria-description', notes.join(' '));
@@ -355,10 +373,11 @@ function renderStrategyTotals() {
   for (const control of designControls) {
     const name = control.dataset.design;
     const run = activeRun.data.runs[name];
-    const total = run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
+    const total = run.reference_span ? run.bp : run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
     const label = `${format.format(total)} bp`;
+    const scope = run.reference_span ? 'full chr21 region' : `${run.genes.length} genes`;
     control.textContent = label;
-    control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${run.genes.length} genes, ${label}`);
+    control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${scope}, ${label}`);
     totals.set(name, total);
   }
   return totals;
@@ -423,13 +442,14 @@ function renderDraft() {
   const total = renderStrategyTotals().get(activeRun.name);
   const native = activeRun.run.strategy === 'native';
   $('edit-actions').hidden = native;
-  const scope = native
-    ? ` · Entire original locus chr21:${coordinateRange(...design.bounds)}.` : '';
+  $('watermark-controls').hidden = native;
   const current = retained();
   const lostCds = geneRow().features.CDS.reduce((lost, [a, b]) =>
     lost + b - a - current.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0), 0);
   const coding = lostCds ? ` Draft removes ${format.format(lostCds)} coding bp.` : '';
-  $('draft-info').textContent = `${activeRun.gene}: ${format.format(bp)} bp · Run: ${format.format(total)} bp${scope}${coding}`;
+  $('draft-info').textContent = native
+    ? `Full Native region: ${format.format(total)} bp · ${activeRun.gene} inspection: chr21:${coordinateRange(...design.bounds)}`
+    : `${activeRun.gene}: ${format.format(bp)} bp · Run: ${format.format(total)} bp${coding}`;
   $('delete-segment').disabled = busy || native || !selectedSegment;
   $('undo').disabled = busy || !geneDraft();
   const settings = watermarkSettings(activeRun.name);
@@ -437,6 +457,7 @@ function renderDraft() {
   toggle.disabled = busy;
   toggle.setAttribute('aria-pressed', String(settings.enabled));
   toggle.textContent = settings.enabled ? 'Remove watermark' : 'Add watermark';
+  toggle.title = watermarkTooltip(settings.seed);
   $('watermark-seed').disabled = busy;
   $('export-draft').disabled = busy;
   const status = $('watermark-status');
@@ -448,9 +469,11 @@ function renderDraft() {
   status.textContent = summary
     ? `${summary.cds.substitutions} CDS substitutions · ${chunkCount} non-coding tags${skippedCds ? ' · CDS skipped' : ''}`
     : '';
-  status.title = summary ? `Watermark ID ${summary.id}` : '';
-  for (const control of designControls) {
-    control.closest('td').toggleAttribute('data-watermarked', watermarkSettings(control.dataset.design).enabled);
+  status.title = summary ? `${watermarkTooltip(settings.seed)}\nWatermark ID ${summary.id}` : '';
+  for (const [name, badge] of watermarkBadges) {
+    const {enabled, seed} = watermarkSettings(name);
+    badge.hidden = !enabled;
+    badge.title = enabled ? watermarkTooltip(seed) : '';
   }
   $('isoform').disabled = busy || $('isoform').options.length < 2;
   renderAtacControls();
@@ -485,6 +508,13 @@ function renderLocus() {
   sequence.className = 'locus-track';
   const positions = document.createElement('div');
   positions.className = native ? 'locus-track native-loci' : 'locus-track';
+  if (native) {
+    const span = activeRun.run.reference_span;
+    const block = document.createElement('span');
+    place(block, span.start, span.end);
+    block.title = `Entire reference region · ${span.chrom}:${coordinateRange(span.start, span.end)}`;
+    sequence.append(block);
+  }
   for (const gene of genes) {
     for (const [a, b] of native ? [] : retained(gene)) {
       const block = document.createElement('span');
@@ -503,8 +533,8 @@ function renderLocus() {
     place(marker, ...locus);
     positions.append(marker);
   }
-  if (!native) row('Retained', sequence);
-  row(native ? 'Retained loci' : 'Gene loci', positions);
+  row('Retained', sequence);
+  row('Gene loci', positions);
   $('run-locus').replaceChildren(...rows);
 }
 
@@ -541,9 +571,25 @@ function retainedTrackValues() {
     x: segments.map(({ start, end }) => end - start),
     y: segments.map(() => 0),
     customdata: segments.map(segment => [segment.start + 1, segment.end, segment.description,
-      boundaryNotes(segment).map(note => `<br>${note}`).join('')]),
+      [...boundaryNotes(segment), ...watermarkNotes(segment)].map(note => `<br>${note}`).join('')]),
     marker: { color: colors, line: { color: colors, width: .6 } },
     hovertemplate: '%{customdata[2]} %{customdata[0]:,}–%{customdata[1]:,}<br>%{x:,} bp%{customdata[3]}<extra></extra>',
+  };
+}
+
+function watermarkTrackValues() {
+  const markers = activeMarkers();
+  return {
+    x: markers.map(mark => (mark.hg38Start + mark.hg38End) / 2),
+    y: markers.map(() => 0),
+    customdata: markers.map(mark => {
+      const coding = mark.kind === 'CDS';
+      const location = mark.hg38End - mark.hg38Start === 1
+        ? format.format(mark.hg38End) : coordinateRange(mark.hg38Start, mark.hg38End);
+      return [coding ? 'Synonymous coding substitution' : 'Non-coding sequencing tag', location,
+        coding ? 'Changes one DNA base and preserves the protein sequence.'
+          : `${mark.sites.length} substitutions in a ${mark.end - mark.start} bp tag help identify the design in sequencing reads.`];
+    }),
   };
 }
 
@@ -579,6 +625,12 @@ function drawTracks(viewer, range = trackEvidence.locus) {
   const chart = $('gene-tracks');
   const figure = layoutTracks(trackEvidence.figure, foldedTracks, range);
   Object.assign(figure.data.find(trace => trace.name === retainedTrackName), retainedTrackValues());
+  figure.data.push({
+    name: watermarkTrackName, type: 'scatter', mode: 'markers', xaxis: 'x', yaxis: 'y',
+    marker: {symbol: 'line-ns', color: '#753da1', size: 14, line: {color: '#753da1', width: 2}},
+    hovertemplate: '<b>Watermark</b><br>%{customdata[0]} · chr21:%{customdata[1]}<br>%{customdata[2]}<extra></extra>',
+    ...watermarkTrackValues(),
+  });
   trackEvidence.shapes = figure.layout.shapes;
   figure.layout.shapes = plotShapes();
   const evidenceLabels = availableTracks(figure).map(([, {label}]) => label);
@@ -759,7 +811,8 @@ async function openRun(control, focus = false) {
     const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
     activeRun = {name, run, data, control};
     $('watermark-seed').value = watermarkSettings(name).seed;
-    $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${run.genes.length} genes`;
+    const scope = run.reference_span ? 'Full chr21 region' : `${run.genes.length} genes`;
+    $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${scope}`;
     setGeneControls();
     if (run.strategy === 'inclusive' && !atacCatalogue) {
       atacSourceError = undefined;
@@ -814,6 +867,9 @@ async function whileBusy(work) {
 async function syncDraftView() {
   renderLocus();
   await refreshWatermark();
+}
+
+async function refreshRetainedTracks(request) {
   const chart = $('gene-tracks');
   const index = chart.data?.findIndex(trace => trace.name === retainedTrackName) ?? -1;
   if (chart.hidden || index < 0) return;
@@ -821,6 +877,11 @@ async function syncDraftView() {
   const styles = {...spans, 'marker.color': marker.color, 'marker.line.color': marker.line.color};
   const values = Object.entries(styles).map(([field, value]) => [field, [value]]);
   await window.Plotly.restyle(chart, Object.fromEntries(values), [index]);
+  if (request !== watermarkRequest || chart.hidden) return;
+  const marksIndex = chart.data.findIndex(trace => trace.name === watermarkTrackName);
+  if (marksIndex < 0) return;
+  const marks = Object.entries(watermarkTrackValues()).map(([field, value]) => [field, [value]]);
+  await window.Plotly.restyle(chart, Object.fromEntries(marks), [marksIndex]);
 }
 
 function updateEdits(edits) {
@@ -936,7 +997,9 @@ async function refreshWatermark() {
     }
   }
   await renderSegments();
-  if (request === watermarkRequest) renderDraft();
+  if (request !== watermarkRequest) return;
+  renderDraft();
+  await refreshRetainedTracks(request);
 }
 
 function setWatermark(settings) {
@@ -964,6 +1027,11 @@ $('watermark-seed').addEventListener('change', event => {
 
 async function buildRunFiles(name, data) {
   const run = data.runs[name];
+  if (run.reference_span) {
+    const response = await fetch(nativeDownload.href);
+    if (!response.ok) throw new Error('Could not load the Native reference ZIP.');
+    return readZipEntries(new Uint8Array(await response.arrayBuffer()));
+  }
   const choices = {};
   for (const gene of run.genes) {
     const {transcript} = selectedIsoforms.get(gene) ?? data.genes[gene];
@@ -988,13 +1056,15 @@ function downloadZip(name, files) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-$('export-draft').addEventListener('click', () => whileBusy(async () => {
+$('export-draft').addEventListener('click', () => {
   const {name, data} = activeRun;
-  downloadZip(name, await buildRunFiles(name, data));
-}));
+  if (activeRun.run.reference_span) nativeDownload.click();
+  else whileBusy(async () => downloadZip(name, await buildRunFiles(name, data)));
+});
 
 for (const link of document.querySelectorAll('.design-links a')) {
   link.addEventListener('click', event => {
+    if (link === nativeDownload) return;
     const name = link.closest('td').dataset.run;
     const data = activeRun?.data;
     if (data && !runHasChanges(name, data.runs[name])) return;

@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=inclusive-atac-sources">
-  <script type="module" src="./assets/workbench.js?v=detailed-atac"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=native-region">
+  <script type="module" src="./assets/workbench.js?v=native-region"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=hap1-atac">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=native-region">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -27,15 +27,13 @@
       </thead>
       <tbody>
         <tr>
-          <th scope="row"><strong>Native</strong><small>Entire original hg38 locus</small></th>
-          <td class="empty"></td>
-          <td class="design" data-run="native">
-            <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, 6 genes, 1,002,971 bp">1,002,971 bp</button>
+          <th scope="row"><strong>Native</strong><small>Complete, unmodified hg38 region</small></th>
+          <td class="design" data-run="native" colspan="3">
+            <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, full chr21 region, 34,709,983 bp">34,709,983 bp</button>
             <div class="design-links">
-              <a download href="./downloads/native.zip" aria-label="Native, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/native.zip?v=native-region" aria-label="Native, full chr21 region, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
-          <td class="empty"></td>
         </tr>
         <tr>
           <th scope="row"><strong>MiniECv3</strong><small>Akase intron-shortening rules</small></th>
@@ -158,9 +156,11 @@
             <button id="undo" type="button" title="Ctrl+Z or ⌘Z" disabled>Undo</button>
           </div>
           <button id="export-draft" type="button" disabled>Download ZIP</button>
-          <button id="toggle-watermark" type="button" aria-pressed="false" title="Target 1% synonymous CDS substitutions and tag retained non-coding segments over 500 bp" disabled>Add watermark</button>
-          <label>Seed <input id="watermark-seed" type="text" value="1" size="8" maxlength="64" spellcheck="false"></label>
-          <span id="watermark-status" class="muted" role="status"></span>
+          <div id="watermark-controls" class="controls">
+            <button id="toggle-watermark" type="button" aria-pressed="false" disabled>Add watermark</button>
+            <label>Seed <input id="watermark-seed" type="text" value="1" size="8" maxlength="64" spellcheck="false"></label>
+            <span id="watermark-status" class="muted" role="status"></span>
+          </div>
         </div>
         <p id="draft-info" class="muted"></p>
         <p id="action-status" role="status"></p>

@@ -27,8 +27,9 @@ async function readReference(start, end) {
 }
 
 const scratch = await mkdtemp(join(tmpdir(), 'parts-genome-downloads-'));
+const maxBuffer = 64 * 1024 * 1024;
 const archive = (directory, files) =>
-  execFileSync('zip', ['-q', '-9', '-X', '-', ...files], {cwd: directory, maxBuffer: 8 * 1024 * 1024});
+  execFileSync('zip', ['-q', '-9', '-X', '-', ...files], {cwd: directory, maxBuffer});
 
 try {
   const matrix = new URL('index.html', site);
@@ -50,7 +51,7 @@ try {
     } else {
       const stock = fileURLToPath(new URL(`${name}.zip`, downloads));
       const names = execFileSync('unzip', ['-Z1', stock], {encoding: 'utf8'}).trim().split('\n');
-      files = Object.fromEntries(names.map(path => [path, execFileSync('unzip', ['-p', stock, path])]));
+      files = Object.fromEntries(names.map(path => [path, execFileSync('unzip', ['-p', stock, path], {maxBuffer})]));
     }
     for (const [path, content] of Object.entries(files)) combined.set(`${name}/${path}`, content);
   }

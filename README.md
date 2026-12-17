@@ -24,7 +24,7 @@ The part catalogue records a sequence source for each element. The promoter menu
 
 ## Sequence watermarking
 
-All seven runs start with a seed of `1` and their watermark enabled. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Purple marks identify tagged blocks and sites. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.
+The six editable runs start with a seed of `1` and their watermark enabled. The seed, run, selected RefSeq accession and retained design determine each gene’s watermark. The same inputs recreate the same sequence. Hover over purple marks to see the type of watermark and what it changes. **Remove watermark** restores the corresponding unmarked design. **Download ZIP** exports the current run, including its isoforms, edits and watermark state.
 
 The CDS target is one synonymous single-base change per 100 annotated coding bases, rounded to the nearest base and distributed across the transcript. The exporter verifies the complete annotated CDS translation and records the achieved count. An interrupted CDS is skipped. Every retained non-coding block longer than 500 bp receives a 31-base sequencing signature with six substitutions. Block annotations follow the selected isoform. The ZIP records the seed, sequence IDs and per-site reference and marked signatures in `manifest.json` and `watermark.tsv`. TSV positions are zero-based on the exported FASTA and hg38.
 
@@ -34,7 +34,7 @@ Match sequencing reads covering a listed site to the expected marked and referen
 
 The packaged snapshot contains seven baseline runs, 82 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans were generated from the regional dashboard's fixed 27-gene cohort.
 
-The combined baseline download has one folder per run. Each FASTA record represents one gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record.
+The combined baseline download has one folder per run. Native contains one unmodified **34,709,983 bp** reference record for chr21:12,000,001–46,709,983, including inter-element sequence and the ambiguous bases present in hg38. Its gene links open inspection views for the original loci. The other runs contain one FASTA record per gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record. [UCSC hg38 chromosome FASTA](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/)
 
 Inclusive starts with hg38 ChIP-Atlas MACS2 peaks (q < 10⁻⁵) from either of the two wild-type HAP1 C631 replicates in GSE108386. Each called peak that intersects the selected isoform's original locus is kept in full, with 100 bp on each side, and merged with the Regulatory-aware intervals. The export manifest records the selected source files and their SHA-256 checksums. [Replicate 1](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897141) · [Replicate 2](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM2897142) · [ChIP-Atlas processing](https://pmc.ncbi.nlm.nih.gov/articles/PMC9252733/)
 
