@@ -1,4 +1,4 @@
-import {withCoreIntrons, withCoreRunTotals} from './core-introns.mjs?v=synthetic-intron-flanks';
+import {withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-full-utr5';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 
@@ -40,7 +40,7 @@ export async function loadGene(gene, transcript) {
   if (!isoforms[gene].options.some(option => option.transcript === transcript)) {
     throw new Error(`Choose a ranked coding RefSeq transcript for ${gene}.`);
   }
-  return withCoreIntrons((await transcriptAsset(gene, transcript)).row);
+  return withCoreDesign((await transcriptAsset(gene, transcript)).row);
 }
 
 export async function loadTracks(gene, strategy, transcript, selectedRow) {

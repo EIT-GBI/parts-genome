@@ -60,10 +60,13 @@ export function retainIntronFlanks(retained, exons) {
   return flanks.length ? mergeSpans([...retained, ...flanks]) : retained;
 }
 
-export function withCoreIntrons(gene) {
+export function withCoreDesign(gene) {
   const core = gene.designs.core;
   if (!core) return gene;
-  const retained = retainIntronFlanks(core.retained, gene.features.Exon);
+  const utr5 = gene.features['5′ UTR'] ?? [];
+  const hasMissingUtr = utr5.some(([start, end]) => overlapLength(core.retained, start, end) !== end - start);
+  const withUtr = hasMissingUtr ? mergeSpans([...core.retained, ...utr5]) : core.retained;
+  const retained = retainIntronFlanks(withUtr, gene.features.Exon);
   if (retained === core.retained) return gene;
   const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);
   return {...gene, designs: {...gene.designs, core: {
@@ -72,7 +75,7 @@ export function withCoreIntrons(gene) {
 }
 
 export function withCoreRunTotals(dashboard) {
-  const genes = Object.fromEntries(Object.entries(dashboard.genes).map(([name, gene]) => [name, withCoreIntrons(gene)]));
+  const genes = Object.fromEntries(Object.entries(dashboard.genes).map(([name, gene]) => [name, withCoreDesign(gene)]));
   const runs = Object.fromEntries(Object.entries(dashboard.runs).map(([name, run]) => [name, run.strategy === 'core'
     ? {...run, bp: run.genes.reduce((bp, gene) => bp + genes[gene].designs.core.bp, 0)}
     : run]));

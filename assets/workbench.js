@@ -1,4 +1,4 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=native-loci';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-full-utr5';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=native-loci';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';

@@ -12,6 +12,8 @@ Native uses the same genes and order as MiniECv3. Each continuous hg38 interval 
 
 Core and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
+Core restores every annotated 5′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. The default 6-gene run gains 2,314 bp of 5′ UTR and 417 bp net of intron flanks. The default 27-gene run gains 7,611 bp of 5′ UTR and 1,213 bp net of intron flanks.
+
 ## Synthetic elements and gene statistics
 
 Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR, start adapter and 3′ processing element. The retained segment strip shows the selected parts in FASTA order with their lengths in bp. The FASTA, BED, mapping TSV and manifest reflect the same selections.
