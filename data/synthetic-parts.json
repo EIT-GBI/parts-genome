@@ -16,27 +16,139 @@
       }
     },
     {
-      "id": "minP31",
-      "name": "minP",
-      "sequence": "AGAGGGTATATAATGGAAGCTCGACTTCCAG",
-      "source": "https://www.ncbi.nlm.nih.gov/nuccore/DQ904455.1",
-      "source_detail": "GenBank regulatory promoter 78–108, 1-based inclusive; Promega minP.",
-      "kind": "synthetic",
-      "bp": 31,
-      "sha256": "5977f9aef86a07832d247e50b541a63609017e4dba124da25a0b652554bdec52",
+      "id": "CMV",
+      "name": "CMV",
+      "sequence": "CGTTACATAACTTACGGTAAATGGCCCGCCTGGCTGACCGCCCAACGACCCCCGCCCATTGACGTCAATAATGACGTATGTTCCCATAGTAACGCCAATAGGGACTTTCCATTGACGTCAATGGGTGGAGTATTTACGGTAAACTGCCCACTTGGCAGTACATCAAGTGTATCATATGCCAAGTACGCCCCCTATTGACGTCAATGACGGTAAATGGCCCGCCTGGCATTATGCCCAGTACATGACCTTATGGGACTTTCCTACTTGGCAGTACATCTACGTATTAGTCATCGCTATTACCATGGTGATGCGGTTTTGGCAGTACATCAATGGGCGTGGATAGCGGTTTGACTCACGGGGATTTCCAAGTCTCCACCCCATTGACGTCAATGGGAGTTTGTTTTGGCACCAAAATCAACGGGACTTTCCAAAATGTCGTAACAACTCCGCCCCATTGACGCAAATGGGCGGTAGGCGTGTACGGTGGGAGGTCTATATAAGCAGAGCT",
+      "bp": 508,
+      "sha256": "c0a87ac69006cdf4eaa12c7a083fb0646ddd773c430b7ac86c57f97fa6025f79",
+      "source": "https://www.ncbi.nlm.nih.gov/nuccore/U55762.1",
+      "source_detail": "pEGFP-N1, bases 61–568 (1-based inclusive), spanning the immediate-early enhancer and promoter.",
       "expression_evidence": {
         "status": "relative_activity_only",
-        "summary": "Low basal reporter activity in the Promega pGL4 system. Used with upstream response elements for luciferase assays.",
+        "summary": "The pEGFP-N1-derived CMV promoter drove strong GFP expression in some cells, including 293T and CMMT. Activity varied by cell type.",
         "sources": [
           {
-            "label": "Promega TM259",
-            "url": "https://worldwide.promega.com/-/media/files/resources/protocols/technical-manuals/0/pgl4-luciferase-reporter-vectors-protocol.pdf"
+            "label": "Qin et al. reporter comparison",
+            "url": "https://doi.org/10.1371/journal.pone.0010611"
+          },
+          {
+            "label": "pEGFP-N1 feature map",
+            "url": "https://www.snapgene.com/plasmids/fluorescent_protein_genes_and_plasmids/pEGFP-N1"
           }
         ],
         "hap1_cassette_tpm": null
       },
-      "strength_category": "weak",
-      "category_basis": "Low basal activity supports the Weak design category."
+      "strength_category": "strong",
+      "category_basis": "Strong design category for the Synthetic strategy."
+    },
+    {
+      "id": "EF1alpha",
+      "name": "EF1α",
+      "sequence": "GGCTCCGGTGCCCGTCAGTGGGCAGAGCGCACATCGCCCACAGTCCCCGAGAAGTTGGGGGGAGGGGTCGGCAATTGAACCGGTGCCTAGAGAAGGTGGCGCGGGGTAAACTGGGAAAGTGATGTCGTGTACTGGCTCCGCCTTTTTCCCGAGGGTGGGGGAGAACCGTATATAAGTGCAGTAGTCGCCGTGAACGTTCTTTTTCGCAACGGGTTTGCCGCCAGAACACAGGTAAGTGCCGTGTGTGGTTCCCGCGGGCCTGGCCTCTTTACGGGTTATGGCCCTTGCGTGCCTTGAATTACTTCCACCTGGCTGCAGTACGTGATTCTTGATCCCGAGCTTCGGGTTGGAAGTGGGTGGGAGAGTTCGAGGCCTTGCGCTTAAGGAGCCCCTTCGCCTCGTGCTTGAGTTGAGGCCTGGCCTGGGCGCTGGGGCCGCCGCGTGCGAATCTGGTGGCACCTTCGCGCCTGTCTCGCTGCTTTCGATAAGTCTCTAGCCATTTAAAATTTTTGATGACCTGCTGCGACGCTTTTTTTCTGGCAAGATAGTCTTGTAAATGCGGGCCAAGATCTGCACACTGGTATTTCGGTTTTTGGGGCCGCGGGCGGCGACGGGGCCCGTGCGTCCCAGCGCACATGTTCGGCGAGGCGGGGCCTGCGAGCGCGGCCACCGAGAATCGGACGGGGGTAGTCTCAAGCTGGCCGGCCTGCTCTGGTGCCTGGCCTCGCGCCGCCGTGTATCGCCCCGCCCTGGGCGGCAAGGCTGGCCCGGTCGGCACCAGTTGCGTGAGCGGAAAGATGGCCGCTTCCCGGCCCTGCTGCAGGGAGCTCAAAATGGAGGACGCGGCGCTCGGGAGAGCGGGCGGGTGAGTCACCCACACAAAGGAAAAGGGCCTTTCCGTCCTCAGCCGTCGCTTCATGTGACTCCACGGAGTACCGGGCGCCGTCCAGGCACCTCGATTAGTTCTCGAGCTTTTGGAGTACGTCGTCTTTAGGTTGGGGGGAGGGGTTTTATGCGATGGAGTTTCCCCACACTGAGTGGGTGGAGACTGAAGTTAGGCCAGCTTGGCACTTGATGTAATTCTCCTTGGAATTTGCCCTTTTTGAGTTTGGATCTTGGTTCATTCTCAAGCCTCAGACAGTGGTTCAAAGTTTTTTTCTTCCATTTCAGGTGTCGTGA",
+      "bp": 1179,
+      "sha256": "fccd47fee2e6550d26b14c3e34a33e285b87474bd7a0e0f0fdfa71d0e1fd9914",
+      "source": "https://www.snapgene.com/plasmids/gateway_cloning_vectors/pEF-DEST51",
+      "source_detail": "Human EF1α from Invitrogen pEF-DEST51, bases 475–1653 (1-based inclusive). This fragment includes EF1α intron A.",
+      "expression_evidence": {
+        "status": "related_construct_measurements",
+        "summary": "Human EF1α was consistently among the stronger promoters in the GFP comparison. The catalogue uses the full pEF-DEST51 promoter fragment.",
+        "sources": [
+          {
+            "label": "Qin et al. reporter comparison",
+            "url": "https://doi.org/10.1371/journal.pone.0010611"
+          },
+          {
+            "label": "Invitrogen pEF-DEST51 manual",
+            "url": "https://documents.thermofisher.com/TFS-Assets/BID/manuals/MAN0000240_pEF_DEST51_UG.pdf"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      },
+      "strength_category": "strong",
+      "category_basis": "Strong design category for the Synthetic strategy."
+    },
+    {
+      "id": "JeT187",
+      "name": "JeT variant",
+      "sequence": "CGGGCGGAGTTAGGGCGGAGCCAATCAGCGTGCGCCGTTCCGAAAGTTGCCTTTTATGGCTGGGCGGAGAATGGGCGGTGAACGCCGATGATTATATAAGGACGCGCCGGGTGTGGCACAGCTAGTTCCGTCGCAGCCGGGATTTGGGTCGCGGTTCTTGTTTGTGGATCCCTGTGATCGTCACTTG",
+      "source": "https://patents.google.com/patent/US10016514B2/en",
+      "source_detail": "SEQ ID NO:8, 187-base JeT variant. Related JeT experimental paper: doi:10.1016/S0378-1119(02)00878-8.",
+      "kind": "synthetic_chimeric",
+      "bp": 187,
+      "sha256": "382731bebd65c29a3b61172ca00b9212f4b23499b2eaefb19378dbb33d9d6e13",
+      "expression_evidence": {
+        "status": "related_construct_measurements",
+        "summary": "Parent JeT drove high GFP and SEAP reporter activity. Its library spans about 10-fold activity. Strong is the assigned design category for the published 187 bp variant.",
+        "sources": [
+          {
+            "label": "JeT study",
+            "url": "https://doi.org/10.1016/S0378-1119(02)00878-8"
+          },
+          {
+            "label": "187 bp sequence",
+            "url": "https://patents.google.com/patent/US10016514B2/en"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      },
+      "strength_category": "strong",
+      "category_basis": "High constitutive reporter activity of the parent JeT promoter supports the Strong design category for this variant."
+    },
+    {
+      "id": "PGK1",
+      "name": "PGK1",
+      "sequence": "TCTCACTAGTACCCTCGCAGACGGACAGCGCCAGGGAGCAATGGCAGCGCGCCGACCGCGATGGGCTGTGGCCAATAGCGGCTGCTCAGCAGGGCGCGCCGAGAGCAGCGGCCGGGAAGGGGCGGTGCGGGAGGCGGGGTGTGGGGCGGTAGTGTGGGCCCTGTTCCTGCCCGCGCGGTGTTCCGCATTCTGCAAGCCTCCGGAGCGCACGTCGGCAGTCGGCTCCCTCGTTGACCGAATCACCGACCTCTCTCCCCAGCTGTATT",
+      "bp": 266,
+      "sha256": "d1f51642f931ee612ccc8e0519ec888a699824c107046decaea6917c7133622c",
+      "source": "https://patentimages.storage.googleapis.com/72/f6/23/3822af4b85c929/WO2025096560A1.pdf#page=33",
+      "source_detail": "Human PGK SSI-1, WO2025096560A1 Table 1, SEQ ID NO:35. Exact match to hg38 chrX:78,104,069–78,104,334 (1-based inclusive).",
+      "expression_evidence": {
+        "status": "relative_activity_only",
+        "summary": "Example 3 reports cell-surface expression driven by this compact PGK1 variant in human T cells. Medium is its assigned design category.",
+        "sources": [
+          {
+            "label": "PGK1 measurements, Example 3",
+            "url": "https://patents.google.com/patent/WO2025096560A1/en#:~:text=Example%203%3A%20Improved"
+          },
+          {
+            "label": "PGK SSI-1 sequence",
+            "url": "https://patentimages.storage.googleapis.com/72/f6/23/3822af4b85c929/WO2025096560A1.pdf#page=33"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      },
+      "strength_category": "medium",
+      "category_basis": "Medium design category for the Synthetic strategy."
+    },
+    {
+      "id": "UBC",
+      "name": "UBC",
+      "sequence": "GGCCTCCGCGCCGGGTTTTGGCGCCTCCCGCGGGCGCCCCCCTCCTCACGGCGAGCGCTGCCACGTCAGACGAAGGGCGCAGGAGCGTCCTGATCCTTCCGCCCGGACGCTCAGGACAGCGGCCCGCTGCTCATAAGACTCGGCCTTAGAACCCCAGTATCAGCAGAAGGACATTTTAGGACGGGACTTGGGTGACTCTAGGGCACTGGTTTTCTTTCCAGAGAGCGGAACAGGCGAGGAAAAGTAGTCCCTTCTCGGCGATTCTGCGGAGGGATCTCCGTGGGGCGGTGAACGCCGATGATTATATAAGGACGCGCCGGGTGTGGCACAGCTAGTTCCGTCGCAGCCGGGATTTGGGTCGCGGTTCTTGTTTGTGGATCGCTGTGATCGTCACTTGGTGAGTAGCGGGCTGCTGGGCTGGCCGGGGCTTTCGTGGCCGCCGGGCCGCTCGGTGGGACGGAAGCGTGTGGAGAGACCGCCAAGGGCTGTAGTCTGGGTCCGCGAGCAAGGTTGCCCTGAACTGGGGGTTGGGGGGAGCGCAGCAAAATGGCGGCTGTTCCCGAGTCTTGAATGGAAGACGCTTGTGAGGCGGGCTGTGAGGTCGTTGAAACAAGGTGGGGGGCATGGTGGGCGGCAAGAACCCAAGGTCTTGAGGCCTTCGCTAATGCGGGAAAGCTCTTATTCGGGTGAGATGGGCTGGGGCACCATCTGGGGACCCTGACGTGAAGTTTGTCACTGACTGGAGAACTCGGTTTGTCGTCTGTTGCGGGGGCGGCAGTTATGCGGTGCCGTTGGGCAGTGCACCCGTACCTTTGGGAGCGCGCGCCCTCGTCGTGTCGTGACGTCACCCGTTCTGTTGGCTTATAATGCAGGGTGGGGCCACCTGCCGGTAGGTGTGCGGTAGGCTTTTCTCCGTCGCAGGACGCAGGGTTCGGGCCTAGGGTAGGCTCTCCTGAATCGACAGGCGCCGGACCTCTGGTGAGGGGAGGGATAAGTGAGGCGTCAGTTTCTTTGGTCGGTTTTATGTACCTATCTTCTTAAGTAGCTGAAGCTCCGGTTTTGAACTATGCGCTCGGGGTTGGCGAGTGTGTTTTGTGAAGTTTTTTAGGCACCTTTTGAAATGTAATCATTTGGGTCAATATGTAATTTTCAGTGTTAGACTAGTAAATTGTCCGCTAAATTCTGGCCGTTTTTGGCTTTTTTGTTAGAC",
+      "bp": 1210,
+      "sha256": "1a8d9c7665b8547c72a4ac13905b056245ad2eacad28e71b0e84bda714486bb1",
+      "source": "https://www.snapgene.com/plasmids/gateway_cloning_vectors/pLenti6_UbC_V5-DEST",
+      "source_detail": "Human UBC promoter from Invitrogen pLenti6/UbC/V5-DEST, bases 1803–3012 (1-based inclusive).",
+      "expression_evidence": {
+        "status": "related_construct_measurements",
+        "summary": "Human UBC drove broad expression in the original mouse study and ranked among the lower-output promoters in the GFP comparison. Medium is its assigned design category.",
+        "sources": [
+          {
+            "label": "Schorpp et al. UBC experiments",
+            "url": "https://doi.org/10.1093/nar/24.9.1787"
+          },
+          {
+            "label": "Qin et al. reporter comparison",
+            "url": "https://doi.org/10.1371/journal.pone.0010611"
+          },
+          {
+            "label": "Invitrogen vector manual",
+            "url": "https://documents.thermofisher.com/TFS-Assets/LSG/manuals/plenti_dest_man.pdf"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      },
+      "strength_category": "medium",
+      "category_basis": "Medium design category for the Synthetic strategy."
     },
     {
       "id": "SCP1",
@@ -68,31 +180,53 @@
       "category_basis": "Elevated basal activity among compact core promoters supports the Medium design category."
     },
     {
-      "id": "JeT187",
-      "name": "JeT variant",
-      "sequence": "CGGGCGGAGTTAGGGCGGAGCCAATCAGCGTGCGCCGTTCCGAAAGTTGCCTTTTATGGCTGGGCGGAGAATGGGCGGTGAACGCCGATGATTATATAAGGACGCGCCGGGTGTGGCACAGCTAGTTCCGTCGCAGCCGGGATTTGGGTCGCGGTTCTTGTTTGTGGATCCCTGTGATCGTCACTTG",
-      "source": "https://patents.google.com/patent/US10016514B2/en",
-      "source_detail": "SEQ ID NO:8, 187-base JeT variant. Related JeT experimental paper: doi:10.1016/S0378-1119(02)00878-8.",
-      "kind": "synthetic_chimeric",
-      "bp": 187,
-      "sha256": "382731bebd65c29a3b61172ca00b9212f4b23499b2eaefb19378dbb33d9d6e13",
+      "id": "minCMV",
+      "name": "minCMV",
+      "sequence": "GTAGGCGTGTACGGTGGGAGGTCTATATAAGCAGAGCTCGTTTAGTGAACCGTCAGATC",
+      "bp": 59,
+      "sha256": "5827c0ef3d3ab4c967b4c7d26fe0d32d05810bb4a05ceda4bfb294e47189ff16",
+      "source": "https://s3-eu-west-1.amazonaws.com/pstorage-acs-6854636/4787809/sb5b00266_si_001.pdf#page=4",
+      "source_detail": "Ede et al., Table S1 minimal CMV core promoter.",
       "expression_evidence": {
-        "status": "related_construct_measurements",
-        "summary": "Parent JeT drove high GFP and SEAP reporter activity. Its library spans about 10-fold activity. Strong is the assigned design category for the published 187 bp variant.",
+        "status": "relative_activity_only",
+        "summary": "Ede et al. measured basal activity and induction of this minimal CMV promoter. Weak is its assigned category for basal use.",
         "sources": [
           {
-            "label": "JeT study",
-            "url": "https://doi.org/10.1016/S0378-1119(02)00878-8"
+            "label": "Ede et al. core promoter assays",
+            "url": "https://doi.org/10.1021/acssynbio.5b00266"
           },
           {
-            "label": "187 bp sequence",
-            "url": "https://patents.google.com/patent/US10016514B2/en"
+            "label": "Table S1 sequence",
+            "url": "https://s3-eu-west-1.amazonaws.com/pstorage-acs-6854636/4787809/sb5b00266_si_001.pdf#page=4"
           }
         ],
         "hap1_cassette_tpm": null
       },
-      "strength_category": "strong",
-      "category_basis": "High constitutive reporter activity of the parent JeT promoter supports the Strong design category for this variant."
+      "strength_category": "weak",
+      "category_basis": "Weak design category for the Synthetic strategy."
+    },
+    {
+      "id": "minP31",
+      "name": "minP",
+      "sequence": "AGAGGGTATATAATGGAAGCTCGACTTCCAG",
+      "source": "https://www.ncbi.nlm.nih.gov/nuccore/DQ904455.1",
+      "source_detail": "GenBank regulatory promoter 78–108, 1-based inclusive; Promega minP.",
+      "kind": "synthetic",
+      "bp": 31,
+      "sha256": "5977f9aef86a07832d247e50b541a63609017e4dba124da25a0b652554bdec52",
+      "expression_evidence": {
+        "status": "relative_activity_only",
+        "summary": "Low basal reporter activity in the Promega pGL4 system. Used with upstream response elements for luciferase assays.",
+        "sources": [
+          {
+            "label": "Promega TM259",
+            "url": "https://worldwide.promega.com/-/media/files/resources/protocols/technical-manuals/0/pgl4-luciferase-reporter-vectors-protocol.pdf"
+          }
+        ],
+        "hap1_cassette_tpm": null
+      },
+      "strength_category": "weak",
+      "category_basis": "Low basal activity supports the Weak design category."
     },
     {
       "id": "hPGK1",
@@ -204,10 +338,10 @@
     "utr3": "SV40late222"
   },
   "promoterReview": {
-    "date": "2026-12-15",
+    "date": "2026-12-17",
     "policy": "qualitative_cross_cell_category_matching",
-    "result": "Use literature-informed qualitative strength categories across cell types. Assign minP to gene TPM below 10, SCP1 to 10–100 and JeT to above 100. Category ranges are heuristic design targets; cassette TPM remains unmeasured.",
-    "scope": "minP, JeT, SCP1, hPGK, constitutive promoter comparisons and the PARM synthetic promoter library",
+    "result": "Assign minCMV to gene TPM below 10, PGK1 to 10–100 and CMV to above 100. The strength bands are design categories informed by activity across cell types. Cassette TPM remains unmeasured.",
+    "scope": "CMV, EF1α, PGK1, UBC, minCMV, minP, JeT, SCP1 and constitutive promoter comparisons",
     "additional_sources": [
       {
         "label": "Constitutive promoter comparison",
@@ -227,17 +361,17 @@
     "weak": {
       "label": "Weak",
       "target_tpm_range": "0–<10",
-      "default_promoter": "minP31"
+      "default_promoter": "minCMV"
     },
     "medium": {
       "label": "Medium",
       "target_tpm_range": "10–100",
-      "default_promoter": "SCP1"
+      "default_promoter": "PGK1"
     },
     "strong": {
       "label": "Strong",
       "target_tpm_range": ">100",
-      "default_promoter": "JeT187"
+      "default_promoter": "CMV"
     }
   }
 }

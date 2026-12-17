@@ -1,4 +1,4 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=native-region';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-promoters';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=watermark-toggles';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=promoter-categories';
 import {partitionSegments} from './segments.mjs?v=inclusive-atac-sources';

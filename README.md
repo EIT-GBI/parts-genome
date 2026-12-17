@@ -14,9 +14,9 @@ Each Synthetic gene and RefSeq isoform can select a promoter, designed 5′ UTR,
 
 Each strategy block displays the current sum across its genes. Segment edits, Undo, selected isoforms and Synthetic element choices update the totals. Run-specific edits stay with their design; shared isoform selections update every affected run.
 
-Promoter defaults match gene TPM to three heuristic strength categories using relative activity across cell types. Weak (0–<10 TPM) uses minP, Medium (10–100 TPM) uses SCP1, and Strong (>100 TPM) uses the JeT variant. URB1 and HLCS default to minP; YBEY and CHAF1B to SCP1; SOD1 and GART to JeT. Native remains selectable. Category ranges are design targets, and cassette TPM remains unmeasured. Each promoter includes its assay context and source under **Promoter evidence**, and the export manifest carries the category and evidence. [Evidence review](docs/promoter-evidence.md)
+Promoter defaults use the gene's endogenous TPM. URB1 and HLCS default to minCMV (Weak, 0–<10 TPM). YBEY and CHAF1B default to PGK1 (Medium, 10–100 TPM). SOD1 and GART default to CMV (Strong, >100 TPM). The menu also offers EF1α (Strong), UBC (Medium), and the previous promoter options. Cassette TPM remains unmeasured. **Promoter evidence** and the export manifest include fragment sources and assay context. [Evidence review](docs/promoter-evidence.md)
 
-The 500 bp PGK1 option is a custom hg38 upstream window. Its exact-fragment activity remains unmeasured, and its label identifies it as **PGK1 upstream window**. Published hPGK constructs can be this long; the deposited p5E-hPGK insert is 516 bp. [Deposited hPGK](https://www.addgene.org/82579/)
+The **PGK1** default uses the reported 266 bp human PGK SSI-1 fragment. The custom 500 bp hg38 fragment remains available as **PGK1 upstream window**. [PGK SSI-1 sequence](https://patentimages.storage.googleapis.com/72/f6/23/3822af4b85c929/WO2025096560A1.pdf#page=33)
 
 The gene stats table uses the port 8064 headers and fitness ranks from the same 216-gene region. The RNA score follows the selected isoform. [HAP‑1 controls](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE111272)
 

@@ -22,7 +22,7 @@ function load(path, format = 'json') {
 let dashboard;
 export const loadAtacSources = () => load('atac-sources.json?v=inclusive-atac-sources');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=native-region'), load('synthetic-parts.json?v=promoter-categories'), load('gene-stats.json'),
+  load('dashboard.json?v=native-region'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
   dashboard = undefined;
   throw error;

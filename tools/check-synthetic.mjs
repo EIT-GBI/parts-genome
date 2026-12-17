@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
 import {partitionSegments} from '../assets/segments.mjs';
@@ -34,16 +35,23 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
 }
 
 const expectedDefaults = {
-  SOD1: ['JeT187', 'strong'], GART: ['JeT187', 'strong'],
-  YBEY: ['SCP1', 'medium'], CHAF1B: ['SCP1', 'medium'],
-  URB1: ['minP31', 'weak'], HLCS: ['minP31', 'weak'],
+  SOD1: ['CMV', 'strong'], GART: ['CMV', 'strong'],
+  YBEY: ['PGK1', 'medium'], CHAF1B: ['PGK1', 'medium'],
+  URB1: ['minCMV', 'weak'], HLCS: ['minCMV', 'weak'],
 };
+for (const [id, category, bp] of [['CMV', 'strong', 508], ['EF1alpha', 'strong', 1179], ['PGK1', 'medium', 266],
+  ['UBC', 'medium', 1210], ['minCMV', 'weak', 59]]) {
+  const part = config.parts.promoter.find(option => option.id === id);
+  assert.equal(part.strength_category, category);
+  assert.equal(part.sequence.length, bp);
+  assert.equal(createHash('sha256').update(part.sequence).digest('hex'), part.sha256);
+}
 for (const [tpm, category] of [[0, 'weak'], [9.999, 'weak'], [10, 'medium'], [100, 'medium'], [100.001, 'strong'],
   [null, null], [undefined, null], [-1, null], [Infinity, null], [NaN, null]]) {
   assert.equal(promoterCategory(tpm), category);
 }
 assert.equal(syntheticDefaults('MISSING', config).selection.promoter, 'native');
-assert.equal(run.bp, 16657);
+assert.equal(run.bp, 17725);
 for (const symbol of run.genes) {
   const {selection, guidance} = syntheticDefaults(symbol, config);
   const [expectedPromoter, expectedCategory] = expectedDefaults[symbol];
@@ -76,7 +84,7 @@ for (const symbol of run.genes) {
 const misleadingProxy = structuredClone(config);
 misleadingProxy.parts.promoter.find(part => part.id === 'hPGK1').referenceGene = 'PGK1';
 misleadingProxy.stats.promoterReferenceTpm = {PGK1: config.stats.genes.SOD1.tpm};
-assert.equal(syntheticDefaults('SOD1', misleadingProxy).selection.promoter, 'JeT187');
+assert.equal(syntheticDefaults('SOD1', misleadingProxy).selection.promoter, 'CMV');
 for (const part of config.parts.promoter) {
   assert.equal(part.expression_evidence.hap1_cassette_tpm, null);
   assert(part.expression_evidence.sources.every(source => /^https:\/\//.test(source.url)));
@@ -111,8 +119,8 @@ const gart = manifest.sequences.find(row => row.gene === 'GART');
 assert.equal(gart.synthetic_parts.selections.promoter.id, 'SCP1');
 assert.equal(gart.synthetic_parts.selections.promoter.expression_evidence.status, 'relative_activity_only');
 assert.equal(gart.synthetic_parts.selections.promoter.strength_category, 'medium');
-assert.equal(gart.synthetic_parts.promoter_default, 'JeT187');
-assert.equal(gart.synthetic_parts.guidance.matched_promoter, 'JeT187');
+assert.equal(gart.synthetic_parts.promoter_default, 'CMV');
+assert.equal(gart.synthetic_parts.guidance.matched_promoter, 'CMV');
 assert(gart.watermark.cds.translation_preserved);
 assert.equal(manifest.sequences.length, 6);
 assert.equal(manifest.sources.synthetic_parts.promoter_review.policy, 'qualitative_cross_cell_category_matching');
