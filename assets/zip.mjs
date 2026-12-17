@@ -11,7 +11,7 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// Keep existing compressed entries intact when adding the large Native region to a bundle.
+// Keep existing compressed entries intact when adding the baseline Native ZIP to a bundle.
 export function readZipEntries(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder();

@@ -22,7 +22,7 @@ function load(path, format = 'json') {
 let dashboard;
 export const loadAtacSources = () => load('atac-sources.json?v=inclusive-atac-sources');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=native-region'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json'),
+  load('dashboard.json?v=native-loci'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
   dashboard = undefined;
   throw error;
@@ -92,6 +92,25 @@ export async function readReference(start, end) {
     cursor = next;
   }
   return (await Promise.all(slices)).join('');
+}
+
+let nativeReference;
+
+export async function readNativeReference(start, end) {
+  const {runs, sources} = await loadDashboard();
+  const {region} = sources;
+  if (start < region.start || end > region.end || end <= start) throw new Error('Choose an interval within the chr21 region.');
+  nativeReference ??= fetch(new URL(runs.native.reference.file, directory)).then(async response => {
+    if (!response.ok) throw new Error('Could not load the Native hg38 reference.');
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+    const sequence = await new Response(stream).text();
+    if (sequence.length !== region.end - region.start) throw new Error('The Native hg38 reference is incomplete.');
+    return sequence;
+  }).catch(error => {
+    nativeReference = undefined;
+    throw error;
+  });
+  return (await nativeReference).slice(start - region.start, end - region.start);
 }
 
 async function readTile(tile, start, end) {

@@ -1,5 +1,5 @@
 import {syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
-import {watermarkGene, watermarkVersion} from './watermark.mjs?v=watermark-toggles';
+import {watermarkGene, watermarkVersion} from './watermark.mjs?v=coding-watermark-v2';
 import {mergeSpans} from './segments.mjs?v=synthetic-intron-flanks';
 
 export {mergeSpans};

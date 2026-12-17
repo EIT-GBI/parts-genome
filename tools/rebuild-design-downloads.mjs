@@ -3,14 +3,16 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {gunzipSync} from 'node:zlib';
 import {withCoreRunTotals} from '../assets/core-introns.mjs';
 import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {exportRun} from '../assets/design.mjs';
+import {exportNativeRun} from '../assets/native.mjs';
 
 const strategies = new Set(process.argv.slice(2));
-if (!strategies.size) for (const strategy of ['core', 'synthetic']) strategies.add(strategy);
+if (!strategies.size) for (const strategy of ['core', 'native', 'synthetic']) strategies.add(strategy);
 for (const strategy of strategies) {
-  if (!['core', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
+  if (!['core', 'native', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
 }
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
@@ -39,7 +41,15 @@ try {
   for (const [name, run] of Object.entries(dashboard.runs)) {
     let files;
     if (strategies.has(run.strategy)) {
-      files = await exportRun(name, run, dashboard.sources, {}, gene => dashboard.genes[gene], readReference, {synthetic});
+      if (run.strategy === 'native') {
+        const sequence = gunzipSync(await readFile(new URL(run.reference.file, data))).toString('ascii');
+        const {region} = dashboard.sources;
+        if (sequence.length !== region.end - region.start) throw new Error('The Native hg38 reference is incomplete.');
+        files = await exportNativeRun(run, dashboard.sources, run.genes.map(gene => dashboard.genes[gene]),
+          (start, end) => sequence.slice(start - region.start, end - region.start));
+      } else {
+        files = await exportRun(name, run, dashboard.sources, {}, gene => dashboard.genes[gene], readReference, {synthetic});
+      }
       const dir = join(scratch, name);
       await mkdir(dir);
       for (const [path, content] of Object.entries(files)) await writeFile(join(dir, path), content);

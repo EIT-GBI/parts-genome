@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=native-region">
-  <script type="module" src="./assets/workbench.js?v=synthetic-intron-flanks"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=native-loci">
+  <script type="module" src="./assets/workbench.js?v=native-loci"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=synthetic-intron-flanks">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=native-loci">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -27,13 +27,15 @@
       </thead>
       <tbody>
         <tr>
-          <th scope="row"><strong>Native</strong><small>Complete, unmodified hg38 region</small></th>
-          <td class="design" data-run="native" colspan="3">
-            <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, full chr21 region, 34,709,983 bp">34,709,983 bp</button>
+          <th scope="row"><strong>Native</strong><small>Stitched reference loci</small></th>
+          <td class="design" data-run="native">
+            <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, 3 genes, 433,678 bp">433,678 bp</button>
             <div class="design-links">
-              <a download href="./downloads/native.zip?v=native-region" aria-label="Native, full chr21 region, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/native.zip?v=native-loci" aria-label="Native, 3 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
+          <td class="empty"></td>
+          <td class="empty"></td>
         </tr>
         <tr>
           <th scope="row"><strong>MiniECv3</strong><small>Akase intron-shortening rules</small></th>
@@ -101,6 +103,9 @@
       <div class="draft-bar">
         <h2 id="draft-title"></h2>
         <button type="button" id="close-draft" class="edit-link">Close</button>
+      </div>
+      <div id="native-flank-controls" class="controls" hidden>
+        <label>Flank per side (bp) <input id="native-flank" type="number" min="0" step="1" value="10000" required title="Padding outside each gene and its catalogued regulators"></label>
       </div>
       <div id="inclusive-atac-controls" class="controls" role="group" aria-label="ATAC sources" hidden>
         <label>ATAC sources <select id="inclusive-atac-picker"></select></label>

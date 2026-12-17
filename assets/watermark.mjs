@@ -1,11 +1,12 @@
 import {partitionSegments} from './segments.mjs';
 
-export const watermarkVersion = 'chr21-v1';
+export const watermarkVersion = 'chr21-v2';
 const bases = 'ACGT';
 const complement = {A: 'T', C: 'G', G: 'C', T: 'A', N: 'N'};
 const referenceTagLength = 31;
 const tagChanges = 6;
 const cdsRate = 0.01;
+const exonFlankBp = 11;
 
 const aminoAcids = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
 const codons = [...'TCAG'].flatMap(first => [...'TCAG'].flatMap(second => [...'TCAG'].map(third => first + second + third)));
@@ -32,7 +33,7 @@ function projectCds(gene, components) {
         positions.push({
           index: part.start + hg38 - part.sourceStart,
           hg38,
-          awayFromExonEdge: exon && hg38 >= exon[0] + 2 && hg38 < exon[1] - 2,
+          awayFromExonEdge: exon && hg38 >= exon[0] + exonFlankBp && hg38 < exon[1] - exonFlankBp,
         });
       }
     }
@@ -44,7 +45,8 @@ function makeCdsMarks(gene, components, reference, sequence, random, markers) {
   const annotated = gene.features.CDS.reduce((sum, [start, end]) => sum + end - start, 0);
   const positions = projectCds(gene, components);
   const target = Math.round(annotated * cdsRate);
-  const result = {annotated_bp: annotated, retained_bp: positions.length, target_substitutions: target, substitutions: 0};
+  const result = {annotated_bp: annotated, retained_bp: positions.length, target_substitutions: target, substitutions: 0,
+    min_exon_flank_bp: exonFlankBp, degenerate_sites: 'fourfold'};
   if (!annotated) return {...result, status: 'cds_absent'};
   if (positions.length !== annotated || components.some(part => part.kind === 'synthetic' &&
       gene.features.CDS.some(([start, end]) => start < part.sourceStart && part.sourceStart < end))) {
@@ -65,7 +67,7 @@ function makeCdsMarks(gene, components, reference, sequence, random, markers) {
     const codon = before.slice(start, start + 3);
     const alternatives = [...bases].filter(base =>
       base !== codon[2] && geneticCode.get(codon.slice(0, 2) + base) === geneticCode.get(codon));
-    if (alternatives.length) candidates.push({offset: start + 2, site, alternatives});
+    if (alternatives.length === 3) candidates.push({offset: start + 2, site, alternatives});
   }
 
   const amount = Math.min(target, candidates.length);

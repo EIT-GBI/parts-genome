@@ -1,10 +1,11 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readReference} from './data.mjs?v=synthetic-intron-flanks';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=synthetic-intron-flanks';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=native-loci';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=native-loci';
+import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {partitionSegments} from './segments.mjs?v=synthetic-intron-flanks';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=detailed-atac';
-import {watermarkSubstitutions} from './watermark.mjs?v=watermark-toggles';
+import {watermarkSubstitutions} from './watermark.mjs?v=coding-watermark-v2';
 import {readZipEntries, zipFiles} from './zip.mjs?v=native-region';
 
 const $ = id => document.getElementById(id);
@@ -60,6 +61,7 @@ let watermarkPreview;
 let watermarkRequest = 0;
 let atacCatalogue;
 let atacSourceError;
+let nativeFlank = defaultNativeFlank;
 
 const draftScope = name => name === 'inclusive' ? `${name}/${[...inclusiveAtacIds].sort().join(',')}` : name;
 const runDraft = name => drafts.get(draftScope(name));
@@ -79,18 +81,22 @@ function designRow(row, strategy, sources = activeRun.data.sources) {
 const draftKey = (gene, transcript = geneRow(gene).transcript) => `${gene}/${transcript}`;
 const geneDraft = (gene = activeRun.gene) => runDraft(activeRun.name)?.get(draftKey(gene));
 const syntheticOverrides = gene => syntheticSelections.get(draftKey(gene));
-const baseline = (gene = activeRun.gene, run = activeRun.run) => run.strategy === 'synthetic'
-  ? syntheticDesign(geneRow(gene), activeRun.data.syntheticConfig, syntheticOverrides(gene))
-  : designRow(geneRow(gene), run.strategy).designs[run.strategy];
+function baseline(gene = activeRun.gene, run = activeRun.run) {
+  const row = geneRow(gene);
+  if (run.strategy === 'native') return nativeDesign(row, activeRun.data.sources.region, nativeFlank);
+  if (run.strategy === 'synthetic') return syntheticDesign(row, activeRun.data.syntheticConfig, syntheticOverrides(gene));
+  return designRow(row, run.strategy).designs[run.strategy];
+}
 const currentDesign = (gene = activeRun.gene, name = activeRun.name) =>
   runDraft(name)?.get(draftKey(gene)) ?? baseline(gene, activeRun.data.runs[name]);
 const retained = (gene = activeRun.gene) => currentDesign(gene).retained;
 const watermarkSettings = name => watermarks.get(name) ?? {coding: name !== 'native', noncoding: false, seed: '1'};
 const hasWatermark = ({coding, noncoding}) => coding || noncoding;
-const runHasChanges = (name, run) => !run.reference_span && (hasWatermark(watermarkSettings(name)) ||
+const runHasChanges = (name, run) => hasWatermark(watermarkSettings(name)) ||
+  (run.strategy === 'native' && nativeFlank !== defaultNativeFlank) ||
   (run.strategy === 'inclusive' && !usesDefaultAtac(inclusiveAtacIds)) || run.genes.some(gene =>
   selectedIsoforms.has(gene) || runDraft(name)?.has(draftKey(gene)) ||
-  (run.strategy === 'synthetic' && syntheticOverrides(gene))));
+  (run.strategy === 'synthetic' && syntheticOverrides(gene)));
 const activeMarkers = () => watermarkPreview?.markers ?? [];
 
 function coordinateRange(start, end) {
@@ -384,9 +390,9 @@ function renderStrategyTotals() {
   for (const control of designControls) {
     const name = control.dataset.design;
     const run = activeRun.data.runs[name];
-    const total = run.reference_span ? run.bp : run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
+    const total = run.genes.reduce((sum, gene) => sum + currentDesign(gene, name).bp, 0);
     const label = `${format.format(total)} bp`;
-    const scope = run.reference_span ? 'full chr21 region' : `${run.genes.length} genes`;
+    const scope = `${run.genes.length} genes`;
     control.textContent = label;
     control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${scope}, ${label}`);
     totals.set(name, total);
@@ -454,12 +460,17 @@ function renderDraft() {
   const native = activeRun.run.strategy === 'native';
   $('edit-actions').hidden = native;
   $('watermark-controls').hidden = native;
+  $('native-flank-controls').hidden = !native;
+  if (native) {
+    $('native-flank').disabled = busy;
+    $('native-flank').max = nativeFlankLimit(activeRun.run.genes.map(gene => geneRow(gene)), activeRun.data.sources.region);
+  }
   const current = retained();
   const lostCds = geneRow().features.CDS.reduce((lost, [a, b]) =>
     lost + b - a - current.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0), 0);
   const coding = lostCds ? ` Draft removes ${format.format(lostCds)} coding bp.` : '';
   $('draft-info').textContent = native
-    ? `Full Native region: ${format.format(total)} bp · ${activeRun.gene} inspection: chr21:${coordinateRange(...design.bounds)}`
+    ? `${activeRun.gene}: ${format.format(bp)} bp · chr21:${coordinateRange(...design.bounds)} · Stitched: ${format.format(total)} bp`
     : `${activeRun.gene}: ${format.format(bp)} bp · Run: ${format.format(total)} bp${coding}`;
   $('delete-segment').disabled = busy || native || !selectedSegment;
   $('undo').disabled = busy || !geneDraft();
@@ -470,8 +481,9 @@ function renderDraft() {
   const summary = watermarkPreview?.manifest.watermark;
   const counts = [];
   if (summary && settings.coding) {
-    const {substitutions, translation_preserved, annotated_bp} = summary.cds;
-    counts.push(!translation_preserved && annotated_bp ? 'CDS skipped' : `${substitutions} CDS substitutions`);
+    const {substitutions, target_substitutions, status, translation_preserved, annotated_bp} = summary.cds;
+    const count = status === 'limited_sites' ? `${substitutions}/${target_substitutions}` : substitutions;
+    counts.push(!translation_preserved && annotated_bp ? 'CDS skipped' : `${count} CDS substitutions`);
   }
   if (summary && settings.noncoding) {
     const {tagged_chunks, eligible_chunks} = summary.noncoding;
@@ -528,15 +540,8 @@ function renderLocus() {
   sequence.className = 'locus-track';
   const positions = document.createElement('div');
   positions.className = native ? 'locus-track native-loci' : 'locus-track';
-  if (native) {
-    const span = activeRun.run.reference_span;
-    const block = document.createElement('span');
-    place(block, span.start, span.end);
-    block.title = `Entire reference region · ${span.chrom}:${coordinateRange(span.start, span.end)}`;
-    sequence.append(block);
-  }
   for (const gene of genes) {
-    for (const [a, b] of native ? [] : retained(gene)) {
+    for (const [a, b] of retained(gene)) {
       const block = document.createElement('span');
       place(block, a, b);
       block.title = `${gene} · Retained chr21:${coordinateRange(a, b)}`;
@@ -667,7 +672,8 @@ async function showTracks() {
     const gene = activeRun.gene;
     const {strategy} = activeRun.run;
     const row = designRow(geneRow(), strategy);
-    const response = loadTracks(gene, strategy, row.transcript, row);
+    const trackRow = strategy === 'native' ? {...row, designs: {...row.designs, native: currentDesign()}} : row;
+    const response = loadTracks(gene, strategy, row.transcript, trackRow);
     const [viewer, figure] = await Promise.all([plotly(), response]);
     if (request !== trackRequest) return;
     trackEvidence = {figure, utr3: figure.layout.meta.utr3, locus: figure.layout.meta.coordinate_range};
@@ -827,8 +833,9 @@ async function openRun(control, focus = false) {
     const gene = run.genes.includes(previousGene) ? previousGene : run.genes[0];
     activeRun = {name, run, data, control};
     $('watermark-seed').value = watermarkSettings(name).seed;
-    const scope = run.reference_span ? 'Full chr21 region' : `${run.genes.length} genes`;
+    const scope = `${run.genes.length} genes`;
     $('draft-title').textContent = `${data.strategies[run.strategy].name} · ${scope}`;
+    if (run.strategy === 'native') $('native-flank').value = nativeFlank;
     setGeneControls();
     if (run.strategy === 'inclusive' && !atacCatalogue) {
       atacSourceError = undefined;
@@ -1042,12 +1049,25 @@ $('watermark-seed').addEventListener('change', event => {
   event.target.value = inputSeed();
 });
 
+$('native-flank').addEventListener('input', ({target}) => {
+  if (!target.validity.valid || target.valueAsNumber === nativeFlank) return;
+  nativeFlank = target.valueAsNumber;
+  refreshGene();
+});
+$('native-flank').addEventListener('change', ({target}) => {
+  if (!target.reportValidity()) target.value = nativeFlank;
+});
+
 async function buildRunFiles(name, data) {
   const run = data.runs[name];
-  if (run.reference_span) {
-    const response = await fetch(nativeDownload.href);
-    if (!response.ok) throw new Error('Could not load the Native reference ZIP.');
-    return readZipEntries(new Uint8Array(await response.arrayBuffer()));
+  if (run.strategy === 'native') {
+    if (!runHasChanges(name, run)) {
+      const response = await fetch(nativeDownload.href);
+      if (!response.ok) throw new Error('Could not load the Native ZIP.');
+      return readZipEntries(new Uint8Array(await response.arrayBuffer()));
+    }
+    const rows = run.genes.map(gene => selectedIsoforms.get(gene) ?? data.genes[gene]);
+    return exportNativeRun(run, data.sources, rows, readNativeReference, nativeFlank);
   }
   const choices = {};
   for (const gene of run.genes) {
@@ -1075,13 +1095,11 @@ function downloadZip(name, files) {
 
 $('export-draft').addEventListener('click', () => {
   const {name, data} = activeRun;
-  if (activeRun.run.reference_span) nativeDownload.click();
-  else whileBusy(async () => downloadZip(name, await buildRunFiles(name, data)));
+  whileBusy(async () => downloadZip(name, await buildRunFiles(name, data)));
 });
 
 for (const link of document.querySelectorAll('.design-links a')) {
   link.addEventListener('click', event => {
-    if (link === nativeDownload) return;
     const name = link.closest('td').dataset.run;
     const data = activeRun?.data;
     if (data && !runHasChanges(name, data.runs[name])) return;

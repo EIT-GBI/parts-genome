@@ -22,10 +22,11 @@ async function readReference(start, end) {
 const sequences = file => file.trim().split('>').slice(1).map(record => record.split('\n').slice(1).join(''));
 const tags = new Set();
 const markedSequences = new Set();
+const fourfoldFamilies = new Set(['TC', 'CT', 'CC', 'CG', 'AC', 'GT', 'GC', 'GG']);
 let records = 0;
 let runs = 0;
 for (const [name, run] of Object.entries(data.runs)) {
-  if (run.reference_span) continue;
+  if (run.strategy === 'native') continue;
   const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference, {synthetic});
   const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
   const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
@@ -41,8 +42,16 @@ for (const [name, run] of Object.entries(data.runs)) {
   const index = new Map(manifest.sequences.map((row, i) => [row.contig, i]));
   const observed = manifest.sequences.map(() => new Set());
   const reverseComplement = value => [...value].reverse().map(base => ({A: 'T', C: 'G', G: 'C', T: 'A'})[base]).join('');
+  const codingEvidence = await Promise.all(manifest.sequences.map(async record => {
+    const {features, strand} = await loadGene(record.gene);
+    const positions = features.CDS.flatMap(([start, end]) => Array.from({length: end - start}, (_, i) => start + i));
+    const reference = (await Promise.all(features.CDS.map(([start, end]) => readReference(start, end)))).join('').toUpperCase();
+    if (strand === '-') positions.reverse();
+    return {exons: features.Exon, offsets: new Map(positions.map((position, i) => [position, i])),
+      sequence: strand === '-' ? reverseComplement(reference) : reference};
+  }));
   for (const row of marked['watermark.tsv'].trim().split('\n').slice(1)) {
-    const [contig, id, kind, , , , , , , chunkStart, chunkEnd, edits, start, end, ref, alt] = row.split('\t');
+    const [contig, id, kind, , , , , hg38Start, , chunkStart, chunkEnd, edits, start, end, ref, alt] = row.split('\t');
     const i = index.get(contig);
     assert.equal(id, manifest.sequences[i].watermark.id);
     assert.equal(original[i].slice(+start, +end), ref);
@@ -54,7 +63,14 @@ for (const [name, run] of Object.entries(data.runs)) {
       assert.notEqual(original[i][pos], withMarks[i][pos]);
       observed[i].add(pos);
     }
-    if (kind === 'noncoding') {
+    if (kind === 'CDS') {
+      const {exons, offsets, sequence} = codingEvidence[i];
+      const hg38 = Number(hg38Start);
+      assert(exons.some(([a, b]) => a + 11 <= hg38 && hg38 < b - 11), `${contig} exon buffer`);
+      const offset = offsets.get(hg38);
+      assert.equal(offset % 3, 2, `${contig} codon position`);
+      assert(fourfoldFamilies.has(sequence.slice(offset - 2, offset)), `${contig} fourfold codon`);
+    } else {
       assert(+chunkEnd - +chunkStart > 500);
       assert.equal(alt.length, 31);
       assert(!tags.has(alt) && !tags.has(reverseComplement(alt)));
