@@ -9,17 +9,19 @@ import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {exportRun} from '../assets/design.mjs';
 import {exportNativeRun} from '../assets/native.mjs';
 
-const strategies = new Set(process.argv.slice(2));
-if (!strategies.size) for (const strategy of ['core', 'core-full-utr', 'native', 'synthetic']) strategies.add(strategy);
-for (const strategy of strategies) {
-  if (!['core', 'core-full-utr', 'native', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
-}
+const requested = process.argv.slice(2);
+const selections = new Set(requested.length ? requested : ['core', 'core-full-utr', 'native', 'synthetic', 'regulatory-aware-three']);
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
 const downloads = new URL('downloads/', site);
 const json = async name => JSON.parse(await readFile(new URL(name, data), 'utf8'));
 const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
 const dashboard = withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic);
+const supported = ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware'];
+for (const selection of selections) {
+  const strategy = dashboard.runs[selection]?.strategy ?? selection;
+  if (!supported.includes(strategy)) throw new Error(`Unsupported rebuild selection ${selection}.`);
+}
 const referenceTiles = new Map();
 async function readReference(start, end) {
   const tile = dashboard.reference.find(chunk => chunk.start <= start && end <= chunk.end);
@@ -40,7 +42,7 @@ try {
   const combined = new Map();
   for (const [name, run] of Object.entries(dashboard.runs)) {
     let files;
-    if (strategies.has(run.strategy)) {
+    if (selections.has(name) || selections.has(run.strategy)) {
       if (run.strategy === 'native') {
         const sequence = gunzipSync(await readFile(new URL(run.reference.file, data))).toString('ascii');
         const {region} = dashboard.sources;

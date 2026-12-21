@@ -30,7 +30,7 @@ The part catalogue records a sequence source for each element. The promoter menu
 
 ## Sequence watermarking
 
-The seven editable runs start with seed `1` and CDS watermarking enabled. Select **Add non-coding watermark** to mark eligible non-coding chunks. Each run has separate CDS and non-coding controls. The seed, run, selected RefSeq accession, retained design and enabled watermark types determine each gene’s watermark. The same inputs recreate the same sequence. Hover over a purple mark to see the original and replacement bases at each affected hg38 position on the forward strand. **Download ZIP** exports the current run, including its isoforms, edits and watermark settings.
+The eight editable runs start with seed `1` and CDS watermarking enabled. Select **Add non-coding watermark** to mark eligible non-coding chunks. Each run has separate CDS and non-coding controls. The seed, run, selected RefSeq accession, retained design and enabled watermark types determine each gene’s watermark. The same inputs recreate the same sequence. Hover over a purple mark to see the original and replacement bases at each affected hg38 position on the forward strand. **Download ZIP** exports the current run, including its isoforms, edits and watermark settings.
 
 The CDS target is one synonymous single-base change per 100 annotated coding bases, rounded to the nearest base and distributed across the transcript. The exporter uses fourfold-degenerate third codon positions with at least 11 exon bases on each side. It verifies the complete annotated CDS translation and records the achieved count. An interrupted CDS is skipped. When non-coding watermarking is enabled, the exporter targets each retained non-coding block longer than 500 bp for a 31-base sequencing signature with six substitutions. Block annotations follow the selected isoform. The ZIP records the seed, sequence IDs, algorithm version and per-site reference and marked signatures in `manifest.json` and `watermark.tsv`. TSV positions are zero-based on the exported FASTA and hg38.
 
@@ -38,7 +38,7 @@ Match sequencing reads covering a listed site to the expected marked and referen
 
 ## Data
 
-The packaged snapshot contains eight baseline runs, 74 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans come from the regional dashboard.
+The packaged snapshot contains nine baseline runs, 74 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans come from the regional dashboard. The three-gene Regulatory-aware run covers SOD1, CHAF1B and HLCS.
 
 The combined baseline download has one folder per run. Native contains one stitched FASTA record. The other runs contain one FASTA record per gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record. [UCSC hg38 chromosome FASTA](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/)
 

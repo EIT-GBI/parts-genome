@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
   <link rel="stylesheet" href="./assets/style.css?v=core-variants">
-  <script type="module" src="./assets/workbench.js?v=core-variants"></script>
+  <script type="module" src="./assets/workbench.js?v=regulatory-aware-three"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv?v=core-26">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=core-variants">Download all 8 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=regulatory-aware-three">Download all 9 designs</a>
     </nav>
   </header>
   <main>
@@ -61,7 +61,12 @@
         </tr>
         <tr>
           <th scope="row"><strong>Regulatory-aware</strong><small>Maximal minimal</small></th>
-          <td class="empty"></td>
+          <td class="design" data-run="regulatory-aware-three">
+            <button type="button" class="design-trigger" data-design="regulatory-aware-three" aria-controls="refinement" aria-expanded="false" aria-label="Regulatory-aware, 3 genes, 33,334 bp">33,334 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/regulatory-aware-three.zip" aria-label="Regulatory-aware, 3 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="design" data-run="regulatory-aware">
             <button type="button" class="design-trigger" data-design="regulatory-aware" aria-controls="refinement" aria-expanded="false" aria-label="Regulatory-aware, 6 genes, 66,009 bp">66,009 bp</button>
             <div class="design-links">

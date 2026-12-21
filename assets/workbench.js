@@ -1,4 +1,4 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-variants';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=regulatory-aware-three';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=core-variants';
 import {isCoreStrategy} from './core-introns.mjs?v=core-variants';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
