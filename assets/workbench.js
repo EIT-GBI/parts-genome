@@ -429,7 +429,7 @@ function renderCompositionBar(control, totalLabel, counts, total) {
     segment.dataset.category = category;
     segment.dataset.bp = counts.get(category);
     segment.style.width = `${counts.get(category) / total * 100}%`;
-    segment.style.background = segmentColors[category];
+    segment.style.setProperty('--segment-color', segmentColors[category]);
     segment.title = description[index];
     return segment;
   }));
@@ -439,6 +439,7 @@ const compositionLegend = $('composition-legend');
 for (const [category, label] of Object.entries(compositionLabels)) {
   const item = document.createElement('span');
   item.className = 'composition-key';
+  item.dataset.category = category;
   item.style.setProperty('--segment-color', segmentColors[category]);
   item.textContent = label;
   compositionLegend.append(item);

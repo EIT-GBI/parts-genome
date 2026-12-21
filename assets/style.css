@@ -35,11 +35,50 @@ td.design:hover, td.design.active { background: #e2edf9; }
 .design-trigger::after { content: ''; position: absolute; inset: 0; }
 .design-trigger:focus-visible { outline: 0; }
 .design-trigger:focus-visible::after { outline: 2px solid #0645a3; outline-offset: -2px; }
-.composition-bar { position: relative; z-index: 1; display: flex; height: 9px; margin: 3px 0 2px; border: 1px solid #aab8c5; background: #fff; }
+.composition-bar { position: relative; z-index: 1; display: flex; height: 13px; margin: 3px 0 2px; border: 1px solid #aab8c5; background: #fff; }
 .composition-legend { display: flex; flex-wrap: wrap; gap: 3px 10px; margin-top: 5px; color: #555; font-size: 11px; }
 .composition-legend[hidden] { display: none; }
 .composition-key { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.composition-key::before { content: ''; width: 9px; height: 9px; border: 1px solid #73808a; background: var(--segment-color); }
+.composition-key::before { content: ''; width: 15px; height: 13px; border: 1px solid #73808a; }
+.composition-bar > span, .composition-key::before {
+  background: var(--segment-texture);
+  background-color: var(--segment-color);
+}
+:is(.composition-bar, .composition-legend) { --texture-ink: rgb(26 40 57 / 44%); }
+:is(.composition-bar, .composition-legend) [data-category="cds"] {
+  --segment-texture: repeating-linear-gradient(135deg, var(--texture-ink) 0 1px, transparent 1px 5px);
+}
+:is(.composition-bar, .composition-legend) [data-category="utr5"] {
+  --segment-texture: radial-gradient(circle, var(--texture-ink) 0 1px, transparent 1.5px) center / 5px 5px;
+}
+:is(.composition-bar, .composition-legend) [data-category="utr3"] {
+  --segment-texture: repeating-linear-gradient(90deg, var(--texture-ink) 0 1px, transparent 1px 4px);
+}
+:is(.composition-bar, .composition-legend) [data-category="exon"] {
+  --segment-texture: repeating-linear-gradient(0deg, var(--texture-ink) 0 1px, transparent 1px 4px);
+}
+:is(.composition-bar, .composition-legend) [data-category="pls"] {
+  --segment-texture: repeating-linear-gradient(45deg, var(--texture-ink) 0 1px, transparent 1px 5px);
+}
+:is(.composition-bar, .composition-legend) [data-category="re2g"] {
+  --segment-texture:
+    linear-gradient(90deg, var(--texture-ink) 0 1px, transparent 1px) 0 0 / 5px 5px,
+    linear-gradient(var(--texture-ink) 0 1px, transparent 1px) 0 0 / 5px 5px;
+}
+:is(.composition-bar, .composition-legend) [data-category="atac"] {
+  --segment-texture:
+    repeating-linear-gradient(45deg, var(--texture-ink) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(135deg, var(--texture-ink) 0 1px, transparent 1px 6px);
+}
+:is(.composition-bar, .composition-legend) [data-category="intron"] {
+  --segment-texture: conic-gradient(var(--texture-ink) 0 25%, transparent 0 50%, var(--texture-ink) 0 75%, transparent 0) 0 0 / 6px 6px;
+}
+:is(.composition-bar, .composition-legend) [data-category="synthetic"] {
+  --segment-texture: radial-gradient(circle, transparent 0 1px, var(--texture-ink) 1.25px 2px, transparent 2.5px) center / 7px 7px;
+}
+:is(.composition-bar, .composition-legend) [data-category="flank"] {
+  --segment-texture: radial-gradient(ellipse 2.5px 1px, var(--texture-ink) 0 70%, transparent 100%) center / 9px 5px;
+}
 .design-links a { position: relative; z-index: 1; }
 .edit-link {
   background: transparent;
