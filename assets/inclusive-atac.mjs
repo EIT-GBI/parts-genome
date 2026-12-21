@@ -11,8 +11,9 @@ export function inclusiveWithAtac(row, ids, {datasets, hap1Peaks, searchFlankBp,
       atacTracks: {hap1: null, added: []}, designs: {...designs, inclusive: base}};
   }
   const exons = features.Exon;
-  const left = Math.max(0, exons[0][0] - searchFlankBp);
-  const right = Math.min(chromosomeBp, exons.at(-1)[1] + searchFlankBp);
+  const tss = row.strand === '-' ? exons.at(-1)[1] : exons[0][0];
+  const left = Math.max(0, tss - searchFlankBp);
+  const right = Math.min(chromosomeBp, tss + searchFlankBp);
   const inWindow = intervals => intervals.filter(([start, end]) => start < right && left < end)
     .map(([start, end]) => [Math.max(left, start), Math.min(right, end)]);
   const hap1 = ids.has(hap1Source.id) ? inWindow(hap1Peaks) : null;
@@ -39,8 +40,8 @@ export function withInclusiveRunTotals(dashboard, catalogue) {
 }
 
 export function inclusiveAtacProvenance(source, ids, {datasets, searchFlankBp}) {
-  const search = {flank_bp: searchFlankBp, anchor: 'Selected RefSeq transcript span', bounds: 'Clipped to chromosome bounds'};
-  const policy = 'Retain the portion of each ATAC peak within the transcript and its flanks. Clip feature padding to that window and merge with the Regulatory-aware intervals.';
+  const search = {flank_bp: searchFlankBp, anchor: 'Selected RefSeq transcription start site', bounds: 'Clipped to chromosome bounds'};
+  const policy = 'Retain the portion of each ATAC peak within the window centred on the transcription start site. Clip feature padding to that window and merge with the Regulatory-aware intervals.';
   if (usesDefaultAtac(ids)) return {...source, policy, search};
   const selected = datasets.filter(item => ids.has(item.id)).map(({intervals, ...metadata}) => metadata);
   if (ids.has(hap1Source.id)) selected.unshift({...hap1Source, ...source});

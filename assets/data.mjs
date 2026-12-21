@@ -1,7 +1,7 @@
 import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-variants';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
-import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=atac-50kb';
+import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=atac-promoter';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -23,7 +23,7 @@ function load(path, format = 'json') {
 let dashboard;
 const loadAtacSources = () => load('atac-sources.json?v=atac-50kb');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=atac-50kb'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'), loadAtacSources(),
+  load('dashboard.json?v=atac-promoter'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'), loadAtacSources(),
 ]).then(([snapshot, parts, stats, atac]) =>
   withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats}), atac)).catch(error => {
   dashboard = undefined;

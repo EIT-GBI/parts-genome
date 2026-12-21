@@ -1,11 +1,11 @@
-import {loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=atac-50kb';
+import {loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=atac-promoter';
 import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=atac-50kb';
 import {isCoreStrategy} from './core-introns.mjs?v=core-variants';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {designComposition, partitionDesignSegments} from './segments.mjs?v=strategy-composition';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
-import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=atac-50kb';
+import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, usesDefaultAtac} from './inclusive-atac.mjs?v=atac-promoter';
 import {watermarkSubstitutions} from './watermark.mjs?v=coding-watermark-v2';
 import {readZipEntries, zipFiles} from './zip.mjs?v=native-region';
 
@@ -466,7 +466,7 @@ function renderAtacControls() {
   label.hidden = !atacWindow;
   if (atacWindow) {
     const [start, end] = atacWindow;
-    label.textContent = `ATAC search · chr21:${coordinateRange(start, end)}`;
+    label.textContent = `ATAC search around TSS · chr21:${coordinateRange(start, end)}`;
   }
 }
 
@@ -505,8 +505,8 @@ function updateAtacMenu() {
 function refreshAtacSelection() {
   const count = inclusiveAtacIds.size;
   $('inclusive-atac-summary').textContent = usesDefaultAtac(inclusiveAtacIds)
-    ? 'HAP1 ATAC · 50 kb flanks'
-    : count ? `ATAC · ${count} ${count === 1 ? 'source' : 'sources'} · 50 kb flanks` : 'Maximal minimal';
+    ? 'HAP1 ATAC · TSS ±50 kb'
+    : count ? `ATAC · ${count} ${count === 1 ? 'source' : 'sources'} · TSS ±50 kb` : 'Maximal minimal';
   updateAtacMenu();
   refreshGene();
   $('inclusive-atac-picker').focus({preventScroll: true});
