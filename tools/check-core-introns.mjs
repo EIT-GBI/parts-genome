@@ -61,7 +61,7 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
       for (const [start, end] of row.features[label]) {
         assert.equal(covered(retained, start, end), end - start, `${name}/${transcript} ${label}`);
         assert.throws(() => refineDesign(restored, 'core-full-utr', [{action: 'remove', start: start + 1, end: start + 1}]),
-          /core-full-utr keeps the full/);
+          /Core Full UTR keeps the full/);
       }
     }
     const expectedExonicCoverage = mergeSpans([...original, ...row.features['5′ UTR'], ...row.features['3′ UTR']]);
@@ -88,10 +88,10 @@ assert.equal(covered(truncated.retained, utrStart, utrEnd), 57);
 const adjusted = refineDesign(sod1, 'core', [{action: 'utr3', bp: 100}]);
 assert.equal(adjusted.bp, truncated.bp + 43);
 assert.equal(covered(adjusted.retained, utrStart, utrEnd), 100);
-assert.throws(() => refineDesign(sod1, 'core-full-utr', [{action: 'utr3', bp: 57}]), /core-full-utr keeps the full/);
+assert.throws(() => refineDesign(sod1, 'core-full-utr', [{action: 'utr3', bp: 57}]), /Core Full UTR keeps the full/);
 assert.throws(() => refineDesign(sod1, 'core-full-utr', [
   {action: 'resize', from_start: utrStart + 1, from_end: utrEnd, start: utrStart + 1, end: utrEnd - 1},
-]), /core-full-utr keeps the full/);
+]), /Core Full UTR keeps the full/);
 const expanded = refineDesign(sod1, 'core-full-utr', [
   {action: 'resize', from_start: utrStart + 1, from_end: utrEnd, start: utrStart + 1, end: utrEnd + 1},
 ]);

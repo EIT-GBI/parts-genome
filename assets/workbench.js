@@ -1,5 +1,5 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=regulatory-aware-three';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=core-variants';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=strategy-order';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=strategy-order';
 import {isCoreStrategy} from './core-introns.mjs?v=core-variants';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
@@ -372,7 +372,7 @@ function renderSegments() {
     tile.toggleAttribute('data-watermarked', watermark.length > 0);
     const notes = [...boundaryNotes(segment), ...watermark];
     const preserveUtr = isCoreUtr(segment);
-    if (preserveUtr) notes.unshift('core-full-utr keeps this UTR in full.');
+    if (preserveUtr) notes.unshift('Core Full UTR keeps this UTR in full.');
     control.title = [label, ...notes].join('\n');
     control.setAttribute('aria-label', label);
     if (notes.length) control.setAttribute('aria-description', notes.join(' '));

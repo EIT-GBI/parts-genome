@@ -50,7 +50,7 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
   for (const edit of edits) {
     if (!edit || typeof edit !== 'object') throw new Error('Choose an interval and an action.');
     if (edit.action === 'utr3') {
-      if (strategy === 'core-full-utr') throw new Error('core-full-utr keeps the full 5′ and 3′ UTRs.');
+      if (strategy === 'core-full-utr') throw new Error('Core Full UTR keeps the full 5′ and 3′ UTRs.');
       if (strategy !== 'core') throw new Error('3′ UTR cutoff adjustment is available for Core.');
       retained = trimUtr3(retained, gene, design.bounds, edit.bp);
       continue;
@@ -81,7 +81,7 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
 
   if (strategy === 'core-full-utr' && coreUtrSpans(gene).some(([start, end]) =>
     !retained.some(([left, right]) => left <= start && end <= right))) {
-    throw new Error('core-full-utr keeps the full 5′ and 3′ UTRs.');
+    throw new Error('Core Full UTR keeps the full 5′ and 3′ UTRs.');
   }
   if (!retained.length) throw new Error('Keep at least one native base in the draft.');
   for (const anchor of Object.keys(design.events).map(Number)) {

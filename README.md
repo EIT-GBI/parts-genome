@@ -10,9 +10,9 @@ Native uses the same genes and order as MiniECv3. Each continuous hg38 interval 
 
 ## Core and Synthetic exon junctions
 
-Core, core-full-utr and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
+Core, Core Full UTR and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
-Core covers the 6-gene set with a full 5′ UTR and the previous truncated 3′ UTR baseline. The retained 3′ UTR length is adjustable. core-full-utr covers both the 6- and 26-gene sets and retains every annotated 5′ and 3′ UTR interval before computing the intron flank plan. Refinements preserve those intervals in full. Both strategies show the measured FWHM boundary.
+Core covers the 6-gene set with a full 5′ UTR and the previous truncated 3′ UTR baseline. The retained 3′ UTR length is adjustable. Core Full UTR covers both the 6- and 26-gene sets and retains every annotated 5′ and 3′ UTR interval before computing the intron flank plan. Refinements preserve those intervals in full. Both strategies show the measured FWHM boundary.
 
 ## Synthetic elements and gene statistics
 
