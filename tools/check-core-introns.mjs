@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {withCoreDesign, withCoreRunTotals} from '../assets/core-introns.mjs';
+import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from '../assets/core-introns.mjs';
 import {refineDesign} from '../assets/design.mjs';
 import {mergeSpans} from '../assets/segments.mjs';
 
@@ -9,11 +9,11 @@ const fixture = (exons, retained = exons, utr5 = []) => {
   return {features: {Exon: exons, '5′ UTR': utr5}, designs: {core: {bp, native_bp: bp, added_bp: 0, retained}}};
 };
 const belowThreshold = fixture([[0, 500], [700, 1199]]);
-assert.equal(withCoreDesign(belowThreshold), belowThreshold);
+assert.equal(withCoreDesign(belowThreshold).designs.core, belowThreshold.designs.core);
 const atThreshold = withCoreDesign(fixture([[0, 500], [800, 1300]]));
 assert.deepEqual(atThreshold.designs.core.retained, [[0, 600], [700, 1300]]);
 const singleExon = fixture([[0, 1300]]);
-assert.equal(withCoreDesign(singleExon), singleExon);
+assert.equal(withCoreDesign(singleExon).designs.core, singleExon.designs.core);
 const fused = withCoreDesign(fixture([[0, 500], [800, 1301]]));
 assert.deepEqual(fused.designs.core.retained, [[0, 600], [700, 1301]]);
 assert.equal(fused.designs.core.bp, 1201);
@@ -30,7 +30,7 @@ assert.equal(cheapestPlan.designs.core.bp, 1640);
 const isolatedLong = withCoreDesign(fixture([[0, 200], [500, 1700], [2000, 2200]]));
 assert.deepEqual(isolatedLong.designs.core.retained, [[0, 300], [400, 1800], [1900, 2200]]);
 const retainedIntron = fixture([[0, 600], [900, 1500]], [[0, 610], [900, 1500]]);
-assert.equal(withCoreDesign(retainedIntron), retainedIntron);
+assert.equal(withCoreDesign(retainedIntron).designs.core, retainedIntron.designs.core);
 const utrReachesThreshold = fixture([[0, 500], [800, 1300]], [[10, 500], [800, 1300]], [[0, 10]]);
 const extended = withCoreDesign(utrReachesThreshold);
 assert.deepEqual(extended.designs.core.retained, [[0, 600], [700, 1300]]);
@@ -40,13 +40,12 @@ const dir = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, dir)));
 const snapshot = await json('dashboard.json');
 const updated = withCoreRunTotals(snapshot);
-const affected = run => updated.runs[run].genes.filter(gene => updated.genes[gene] !== snapshot.genes[gene]).length;
-assert.equal(affected('core-six'), 6);
-assert.equal(affected('core-26'), 26);
-assert.equal(updated.runs['core-six'].bp, 37779);
-assert.equal(updated.runs['core-26'].bp, 139652);
+assert.equal(updated.runs['core-six'].bp, 29721);
+assert.equal(updated.runs['core-full-utr-six'].bp, 37779);
+assert.equal(updated.runs['core-full-utr-26'].bp, 139652);
+assert.deepEqual(updated.runs['core-six'].genes, updated.runs['core-full-utr-six'].genes);
 for (const [name, run] of Object.entries(snapshot.runs)) {
-  if (run.strategy !== 'core') assert.equal(updated.runs[name], run);
+  if (!isCoreStrategy(run.strategy)) assert.equal(updated.runs[name], run);
 }
 function covered(retained, start, end) {
   return retained.reduce((bp, [a, b]) => bp + Math.max(0, Math.min(end, b) - Math.max(start, a)), 0);
@@ -55,14 +54,14 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
   for (const {transcript} of options) {
     const {row} = await json(`genes/${name}/${transcript}.json`);
     const restored = withCoreDesign(row);
-    const retained = restored.designs.core.retained;
+    const retained = restored.designs['core-full-utr'].retained;
     assert.equal(withCoreDesign(restored), restored);
     const original = row.designs.core.retained;
     for (const label of ['5′ UTR', '3′ UTR']) {
       for (const [start, end] of row.features[label]) {
         assert.equal(covered(retained, start, end), end - start, `${name}/${transcript} ${label}`);
-        assert.throws(() => refineDesign(restored, 'core', [{action: 'remove', start: start + 1, end: start + 1}]),
-          /Core keeps the full/);
+        assert.throws(() => refineDesign(restored, 'core-full-utr', [{action: 'remove', start: start + 1, end: start + 1}]),
+          /core-full-utr keeps the full/);
       }
     }
     const expectedExonicCoverage = mergeSpans([...original, ...row.features['5′ UTR'], ...row.features['3′ UTR']]);
@@ -84,12 +83,17 @@ for (const [name, {options}] of Object.entries(snapshot.isoforms)) {
 }
 const sod1 = updated.genes.SOD1;
 const [[utrStart, utrEnd]] = sod1.features['3′ UTR'];
-assert.throws(() => refineDesign(sod1, 'core', [{action: 'utr3', bp: 57}]), /Core keeps the full/);
-assert.throws(() => refineDesign(sod1, 'core', [
+const truncated = sod1.designs.core;
+assert.equal(covered(truncated.retained, utrStart, utrEnd), 57);
+const adjusted = refineDesign(sod1, 'core', [{action: 'utr3', bp: 100}]);
+assert.equal(adjusted.bp, truncated.bp + 43);
+assert.equal(covered(adjusted.retained, utrStart, utrEnd), 100);
+assert.throws(() => refineDesign(sod1, 'core-full-utr', [{action: 'utr3', bp: 57}]), /core-full-utr keeps the full/);
+assert.throws(() => refineDesign(sod1, 'core-full-utr', [
   {action: 'resize', from_start: utrStart + 1, from_end: utrEnd, start: utrStart + 1, end: utrEnd - 1},
-]), /Core keeps the full/);
-const expanded = refineDesign(sod1, 'core', [
+]), /core-full-utr keeps the full/);
+const expanded = refineDesign(sod1, 'core-full-utr', [
   {action: 'resize', from_start: utrStart + 1, from_end: utrEnd, start: utrStart + 1, end: utrEnd + 1},
 ]);
-assert.equal(expanded.bp, sod1.designs.core.bp + 1);
-console.log('Verified full Core 5′ and 3′ UTR retention for all 74 isoforms, protected edits, and both run totals.');
+assert.equal(expanded.bp, sod1.designs['core-full-utr'].bp + 1);
+console.log('Verified all three Core run totals, Core cutoff adjustments, and full UTR protection for 74 isoforms.');

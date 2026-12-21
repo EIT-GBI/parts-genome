@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=compact-strategy-column">
-  <script type="module" src="./assets/workbench.js?v=core-full-utrs"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=core-variants">
+  <script type="module" src="./assets/workbench.js?v=core-variants"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv?v=core-26">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=core-full-utrs">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=core-variants">Download all 8 designs</a>
     </nav>
   </header>
   <main>
@@ -71,18 +71,29 @@
           <td class="empty"></td>
         </tr>
         <tr>
-          <th scope="row"><strong>Core</strong><small>Minimal minimal</small></th>
+          <th scope="row"><strong>Core</strong><small>Truncated 3′ UTR</small></th>
           <td class="empty"></td>
           <td class="design" data-run="core-six">
-            <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 37,779 bp">37,779 bp</button>
+            <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 29,721 bp">29,721 bp</button>
             <div class="design-links">
-              <a download href="./downloads/core-six.zip?v=core-full-utrs" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/core-six.zip?v=core-variants" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
-          <td class="design" data-run="core-26">
-            <button type="button" class="design-trigger" data-design="core-26" aria-controls="refinement" aria-expanded="false" aria-label="Core, 26 genes, 139,652 bp">139,652 bp</button>
+          <td class="empty"></td>
+        </tr>
+        <tr>
+          <th scope="row"><strong>core-full-utr</strong><small>Full 5′ and 3′ UTRs</small></th>
+          <td class="empty"></td>
+          <td class="design" data-run="core-full-utr-six">
+            <button type="button" class="design-trigger" data-design="core-full-utr-six" aria-controls="refinement" aria-expanded="false" aria-label="core-full-utr, 6 genes, 37,779 bp">37,779 bp</button>
             <div class="design-links">
-              <a download href="./downloads/core-26.zip?v=core-full-utrs" aria-label="Core, 26 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/core-full-utr-six.zip" aria-label="core-full-utr, 6 genes, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="design" data-run="core-full-utr-26">
+            <button type="button" class="design-trigger" data-design="core-full-utr-26" aria-controls="refinement" aria-expanded="false" aria-label="core-full-utr, 26 genes, 139,652 bp">139,652 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/core-full-utr-26.zip" aria-label="core-full-utr, 26 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
         </tr>
@@ -175,7 +186,11 @@
         <p id="action-status" role="status"></p>
         <div id="utr3-tools" class="controls utr3-tools" hidden>
           <button id="utr3-zoom" type="button" aria-pressed="false">Zoom to 3′ UTR</button>
-          <span id="utr3-length"></span>
+          <div id="utr3-edit" class="controls" hidden>
+            <label>Retained 3′ UTR <input id="utr3-bp" type="range" min="0" step="1"></label>
+            <button id="utr3-fwhm" type="button">Use FWHM cut</button>
+          </div>
+          <output id="utr3-length"></output>
           <span id="utr3-evidence" class="muted"></span>
         </div>
         <p id="track-status" role="status"></p>

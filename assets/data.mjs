@@ -1,4 +1,4 @@
-import {withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-full-utrs';
+import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-variants';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 
@@ -22,7 +22,7 @@ function load(path, format = 'json') {
 let dashboard;
 export const loadAtacSources = () => load('atac-sources.json?v=inclusive-atac-sources');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=core-26'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'),
+  load('dashboard.json?v=core-variants'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'),
 ]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
   dashboard = undefined;
   throw error;
@@ -45,9 +45,10 @@ export async function loadGene(gene, transcript) {
 
 export async function loadTracks(gene, strategy, transcript, selectedRow) {
   const {row, figures} = await transcriptAsset(gene, transcript);
-  const design = (selectedRow ?? row).designs[strategy];
+  const core = isCoreStrategy(strategy);
+  const design = (selectedRow ?? (core ? withCoreDesign(row) : row)).designs[strategy];
   if (!design) throw new Error('This gene is outside the selected strategy.');
-  const figure = structuredClone(strategy === 'core' ? figures.core : figures.other);
+  const figure = structuredClone(core ? figures.core : figures.other);
   const [start, end] = design.bounds;
   for (const key of Object.keys(figure.layout)) {
     if (/^xaxis\d*$/.test(key)) figure.layout[key].range = [start, end];

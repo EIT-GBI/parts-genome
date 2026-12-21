@@ -126,9 +126,9 @@ for (const [symbol, {options}] of Object.entries(data.isoforms)) {
   for (const {transcript} of options) {
     const gene = await loadGene(symbol, transcript);
     if (gene.designs.native) assert.deepEqual(gene.designs.native.retained, [gene.locus]);
-    const design = refineDesign(gene, 'core', []);
-    const row = await assembleGene(gene, 'core', design, readReference,
-      {run: data.runs['core-26'].watermark_namespace, seed: 'isoforms', noncoding: true});
+    const design = refineDesign(gene, 'core-full-utr', []);
+    const row = await assembleGene(gene, 'core-full-utr', design, readReference,
+      {run: data.runs['core-full-utr-26'].watermark_namespace, seed: 'isoforms', noncoding: true});
     assert.equal(row.manifest.watermark.noncoding.tagged_chunks, row.manifest.watermark.noncoding.eligible_chunks);
     isoforms++;
   }

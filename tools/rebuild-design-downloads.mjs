@@ -10,9 +10,9 @@ import {exportRun} from '../assets/design.mjs';
 import {exportNativeRun} from '../assets/native.mjs';
 
 const strategies = new Set(process.argv.slice(2));
-if (!strategies.size) for (const strategy of ['core', 'native', 'synthetic']) strategies.add(strategy);
+if (!strategies.size) for (const strategy of ['core', 'core-full-utr', 'native', 'synthetic']) strategies.add(strategy);
 for (const strategy of strategies) {
-  if (!['core', 'native', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
+  if (!['core', 'core-full-utr', 'native', 'synthetic', 'inclusive'].includes(strategy)) throw new Error(`Unsupported rebuild strategy ${strategy}.`);
 }
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);

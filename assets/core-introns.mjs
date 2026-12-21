@@ -60,26 +60,32 @@ export function retainIntronFlanks(retained, exons) {
   return flanks.length ? mergeSpans([...retained, ...flanks]) : retained;
 }
 
+export const isCoreStrategy = strategy => strategy === 'core' || strategy === 'core-full-utr';
 export const coreUtrSpans = ({features}) => [...(features['5′ UTR'] ?? []), ...(features['3′ UTR'] ?? [])];
+
+function retainCoreUtrs(core, exons, utrs) {
+  const hasMissingUtr = utrs.some(([start, end]) => overlapLength(core.retained, start, end) !== end - start);
+  const withUtr = hasMissingUtr ? mergeSpans([...core.retained, ...utrs]) : core.retained;
+  const retained = retainIntronFlanks(withUtr, exons);
+  if (retained === core.retained) return core;
+  const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);
+  return {...core, retained, native_bp: native, bp: native + core.added_bp, intervals: retained.length};
+}
 
 export function withCoreDesign(gene) {
   const core = gene.designs.core;
-  if (!core) return gene;
-  const utrs = coreUtrSpans(gene);
-  const hasMissingUtr = utrs.some(([start, end]) => overlapLength(core.retained, start, end) !== end - start);
-  const withUtr = hasMissingUtr ? mergeSpans([...core.retained, ...utrs]) : core.retained;
-  const retained = retainIntronFlanks(withUtr, gene.features.Exon);
-  if (retained === core.retained) return gene;
-  const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);
-  return {...gene, designs: {...gene.designs, core: {
-    ...core, retained, native_bp: native, bp: native + core.added_bp, intervals: retained.length,
-  }}};
+  if (!core || gene.designs['core-full-utr']) return gene;
+  const {Exon: exons, '5′ UTR': utr5 = []} = gene.features;
+  return {...gene, designs: {...gene.designs,
+    core: retainCoreUtrs(core, exons, utr5),
+    'core-full-utr': retainCoreUtrs(core, exons, coreUtrSpans(gene)),
+  }};
 }
 
 export function withCoreRunTotals(dashboard) {
   const genes = Object.fromEntries(Object.entries(dashboard.genes).map(([name, gene]) => [name, withCoreDesign(gene)]));
-  const runs = Object.fromEntries(Object.entries(dashboard.runs).map(([name, run]) => [name, run.strategy === 'core'
-    ? {...run, bp: run.genes.reduce((bp, gene) => bp + genes[gene].designs.core.bp, 0)}
+  const runs = Object.fromEntries(Object.entries(dashboard.runs).map(([name, run]) => [name, isCoreStrategy(run.strategy)
+    ? {...run, bp: run.genes.reduce((bp, gene) => bp + genes[gene].designs[run.strategy].bp, 0)}
     : run]));
   return {...dashboard, runs, genes};
 }

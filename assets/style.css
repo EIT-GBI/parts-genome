@@ -129,6 +129,8 @@ td.design:hover, td.design.active { background: #e2edf9; }
 .track-toggle-icon::before { content: '▸'; }
 [aria-expanded="true"] > .track-toggle-icon::before { content: '▾'; }
 .utr3-tools { margin: 6px 0 2px; align-items: center; }
+.utr3-tools .controls, .utr3-tools label { display: flex; align-items: center; gap: 4px 8px; }
+.utr3-tools input { width: min(140px, 35vw); margin: 0; }
 #utr3-length { color: #237369; font-variant-numeric: tabular-nums; }
 #utr3-evidence[data-measured] { color: #74518a; }
 #track-status { color: #555; }

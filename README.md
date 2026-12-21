@@ -2,7 +2,7 @@
 
 Chromosome 21 minimisation designs for 26 coding genes with HAP‑1 Toronto fitness below −0.4 in hg38 chr21:12,000,001–46,709,983. The cohort excludes B3GALT5. [Open the dashboard](https://eit-gbi.github.io/parts-genome/)
 
-The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. Core preserves the full 5′ and 3′ UTRs and shows the measured FWHM boundary for reference. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
+The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
 
 ## Native loci
 
@@ -10,9 +10,9 @@ Native uses the same genes and order as MiniECv3. Each continuous hg38 interval 
 
 ## Core and Synthetic exon junctions
 
-Core and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
+Core, core-full-utr and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
-Core retains every annotated 5′ and 3′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. Refinements preserve those intervals in full. Compared with the previous release, the default 6-gene run gains 7,858 bp of 3′ UTR and a net 200 bp of intron flanks. The default 26-gene run gains 14,065 bp of 3′ UTR and a net 982 bp of intron flanks.
+Core covers the 6-gene set with a full 5′ UTR and the previous truncated 3′ UTR baseline. The retained 3′ UTR length is adjustable. core-full-utr covers both the 6- and 26-gene sets and retains every annotated 5′ and 3′ UTR interval before computing the intron flank plan. Refinements preserve those intervals in full. Both strategies show the measured FWHM boundary.
 
 ## Synthetic elements and gene statistics
 
@@ -30,7 +30,7 @@ The part catalogue records a sequence source for each element. The promoter menu
 
 ## Sequence watermarking
 
-The six editable runs start with seed `1` and CDS watermarking enabled. Select **Add non-coding watermark** to mark eligible non-coding chunks. Each run has separate CDS and non-coding controls. The seed, run, selected RefSeq accession, retained design and enabled watermark types determine each gene’s watermark. The same inputs recreate the same sequence. Hover over a purple mark to see the original and replacement bases at each affected hg38 position on the forward strand. **Download ZIP** exports the current run, including its isoforms, edits and watermark settings.
+The seven editable runs start with seed `1` and CDS watermarking enabled. Select **Add non-coding watermark** to mark eligible non-coding chunks. Each run has separate CDS and non-coding controls. The seed, run, selected RefSeq accession, retained design and enabled watermark types determine each gene’s watermark. The same inputs recreate the same sequence. Hover over a purple mark to see the original and replacement bases at each affected hg38 position on the forward strand. **Download ZIP** exports the current run, including its isoforms, edits and watermark settings.
 
 The CDS target is one synonymous single-base change per 100 annotated coding bases, rounded to the nearest base and distributed across the transcript. The exporter uses fourfold-degenerate third codon positions with at least 11 exon bases on each side. It verifies the complete annotated CDS translation and records the achieved count. An interrupted CDS is skipped. When non-coding watermarking is enabled, the exporter targets each retained non-coding block longer than 500 bp for a 31-base sequencing signature with six substitutions. Block annotations follow the selected isoform. The ZIP records the seed, sequence IDs, algorithm version and per-site reference and marked signatures in `manifest.json` and `watermark.tsv`. TSV positions are zero-based on the exported FASTA and hg38.
 
@@ -38,7 +38,7 @@ Match sequencing reads covering a listed site to the expected marked and referen
 
 ## Data
 
-The packaged snapshot contains seven baseline runs, 74 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans come from the regional dashboard.
+The packaged snapshot contains eight baseline runs, 74 ranked coding RefSeq isoforms, the hg38 reference intervals covered by their designs, and the HAP‑1 RNA-seq display points and cutoff measurements used in the dashboard. The isoform score multiplies the exon–RNA coverage Jaccard index by the fraction of exons with positive coverage. The ranking and strategy plans come from the regional dashboard.
 
 The combined baseline download has one folder per run. Native contains one stitched FASTA record. The other runs contain one FASTA record per gene design. BED and coordinate-map intervals are zero-based and half-open on the exported record. [UCSC hg38 chromosome FASTA](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/)
 

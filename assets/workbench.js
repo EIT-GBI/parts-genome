@@ -1,5 +1,6 @@
-import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-full-utrs';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=core-full-utrs';
+import {loadAtacSources, loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=core-variants';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=core-variants';
+import {isCoreStrategy} from './core-introns.mjs?v=core-variants';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=native-loci';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {designComposition, partitionDesignSegments} from './segments.mjs?v=strategy-composition';
@@ -61,6 +62,7 @@ let busy = false;
 let trackRequest = 0;
 let selectedSegment;
 let trackEvidence;
+let utr3PreviewFrame;
 let watermarkPreview;
 let watermarkRequest = 0;
 let atacCatalogue;
@@ -174,25 +176,77 @@ function segmentHighlight() {
     fillcolor: '#a8c8e6', opacity: 0.25, line: { width: 1, color: '#315e87' }, layer: 'below' }];
 }
 
-function plotShapes() {
-  return [...(trackEvidence?.shapes || []), ...segmentHighlight()];
-}
-
-function refreshTrackShapes() {
-  const chart = $('gene-tracks');
-  if (!chart.hidden && chart.classList.contains('js-plotly-plot')) {
-    return window.Plotly.relayout(chart, {shapes: plotShapes()});
+function utr3Cut(bp) {
+  const {features, strand} = geneRow();
+  const minus = strand === '-';
+  const spans = features['3′ UTR'];
+  for (const [start, end] of minus ? spans.toReversed() : spans) {
+    if (bp <= end - start) return minus ? end - bp : start + bp;
+    bp -= end - start;
   }
 }
 
+function utr3State() {
+  const row = geneRow();
+  const spans = row.features['3′ UTR'];
+  const present = spans.flatMap(([a, b]) => retained().map(([start, end]) =>
+    [Math.max(a, start), Math.min(b, end)]).filter(([left, right]) => left < right));
+  const bp = present.reduce((sum, [a, b]) => sum + b - a, 0);
+  const total = spans.reduce((sum, [a, b]) => sum + b - a, 0);
+  const cut = utr3Cut(bp);
+  const split = present.some(([a, b]) => row.strand === '-' ? a < cut : b > cut);
+  return {bp, total, cut: split ? undefined : cut};
+}
+
+function plotShapes(previewBp) {
+  const shapes = [...(trackEvidence?.shapes || []), ...segmentHighlight()];
+  if (trackEvidence?.utr3 && activeRun.run.strategy === 'core') {
+    const cut = previewBp === undefined ? utr3State().cut : utr3Cut(previewBp);
+    if (cut !== undefined && cut !== trackEvidence.utr3.boundary) {
+      shapes.push({type: 'line', xref: 'x', yref: 'paper', x0: cut, x1: cut, y0: 0, y1: 1,
+        line: {color: '#237369', width: 1.5}});
+    }
+  }
+  return shapes;
+}
+
+function refreshTrackShapes(previewBp) {
+  const chart = $('gene-tracks');
+  if (!chart.hidden && chart.classList.contains('js-plotly-plot')) {
+    return window.Plotly.relayout(chart, {shapes: plotShapes(previewBp)});
+  }
+}
+
+function updateUtr3Length(bp, cut) {
+  const coordinate = cut === undefined ? '' : ` · chr21:${format.format(cut)}`;
+  $('utr3-length').textContent = `${format.format(bp)} bp${coordinate}`;
+  $('utr3-bp').setAttribute('aria-valuetext', `${format.format(bp)} retained base pairs${coordinate}`);
+}
+
 function renderUtr3Tools() {
-  const evidence = activeRun.run.strategy === 'core' ? trackEvidence?.utr3 : undefined;
+  const {strategy} = activeRun.run;
+  const evidence = isCoreStrategy(strategy) ? trackEvidence?.utr3 : undefined;
   $('utr3-tools').hidden = !evidence;
   if (!evidence) return;
-  const bp = geneRow().features['3′ UTR'].reduce((sum, [start, end]) => sum + end - start, 0);
-  $('utr3-length').textContent = `Full 3′ UTR · ${format.format(bp)} bp`;
-  $('utr3-zoom').disabled = busy;
   const measured = Number.isFinite(evidence.boundary);
+  const editable = strategy === 'core';
+  $('utr3-zoom').disabled = busy;
+  $('utr3-edit').hidden = !editable;
+  if (editable) {
+    const {bp, total, cut} = utr3State();
+    const slider = $('utr3-bp');
+    slider.max = total;
+    slider.disabled = busy || !total;
+    if (!busy) {
+      slider.value = bp;
+      updateUtr3Length(bp, cut);
+    }
+    $('utr3-fwhm').hidden = !measured;
+    $('utr3-fwhm').disabled = busy || !total || (bp === evidence.retained_utr3_bp && cut !== undefined);
+  } else {
+    const bp = geneRow().features['3′ UTR'].reduce((sum, [start, end]) => sum + end - start, 0);
+    $('utr3-length').textContent = `Full 3′ UTR · ${format.format(bp)} bp`;
+  }
   const label = $('utr3-evidence');
   label.toggleAttribute('data-measured', measured);
   label.title = measured ? 'Transcript-side crossing at half the terminal-exon peak height' : evidence.reason;
@@ -200,7 +254,7 @@ function renderUtr3Tools() {
   label.textContent = measured ? `FWHM boundary chr21:${format.format(evidence.boundary)}${fwhm}` : 'FWHM boundary unavailable';
 }
 
-const isCoreUtr = segment => activeRun.run.strategy === 'core' &&
+const isCoreUtr = segment => activeRun.run.strategy === 'core-full-utr' &&
   (segment?.annotations?.includes('5′ UTR') || segment?.annotations?.includes('3′ UTR'));
 const canDeleteSegment = () => !busy && selectedSegment && activeRun.run.strategy !== 'native' && !isCoreUtr(selectedSegment);
 
@@ -318,7 +372,7 @@ function renderSegments() {
     tile.toggleAttribute('data-watermarked', watermark.length > 0);
     const notes = [...boundaryNotes(segment), ...watermark];
     const preserveUtr = isCoreUtr(segment);
-    if (preserveUtr) notes.unshift('Core keeps this UTR in full.');
+    if (preserveUtr) notes.unshift('core-full-utr keeps this UTR in full.');
     control.title = [label, ...notes].join('\n');
     control.setAttribute('aria-label', label);
     if (notes.length) control.setAttribute('aria-description', notes.join(' '));
@@ -882,6 +936,7 @@ async function whileBusy(work) {
     await work();
   } catch (error) {
     $('action-status').textContent = error.message;
+    if (trackEvidence?.utr3 && activeRun.run.strategy === 'core') refreshTrackShapes();
   } finally {
     busy = false;
     if (activeRun) renderDraft();
@@ -960,6 +1015,23 @@ function undoEdit() {
   if (geneDraft()) updateEdits(geneDraft().edits.slice(0, -1));
 }
 
+function applyUtr3(bp) {
+  const current = utr3State();
+  if (bp !== current.bp || current.cut === undefined) addEdit({action: 'utr3', bp});
+}
+
+$('utr3-bp').addEventListener('input', event => {
+  const bp = event.target.valueAsNumber;
+  updateUtr3Length(bp, utr3Cut(bp));
+  if (utr3PreviewFrame) return;
+  const request = trackRequest;
+  utr3PreviewFrame = requestAnimationFrame(() => {
+    utr3PreviewFrame = undefined;
+    if (request === trackRequest && !busy) refreshTrackShapes($('utr3-bp').valueAsNumber);
+  });
+});
+$('utr3-bp').addEventListener('change', event => applyUtr3(event.target.valueAsNumber));
+$('utr3-fwhm').addEventListener('click', () => applyUtr3(trackEvidence.utr3.retained_utr3_bp));
 $('utr3-zoom').addEventListener('click', event => {
   const control = event.currentTarget;
   const zoom = control.getAttribute('aria-pressed') !== 'true';
