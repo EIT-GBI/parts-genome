@@ -29,6 +29,10 @@ thead th { background: #f1f1f1; border-block: 1px solid #d0d0d0; }
 thead th:first-child { width: 34%; }
 tbody th { background: #fafafa; font-weight: 400; overflow-wrap: anywhere; }
 tbody th small { display: block; font-size: 11px; }
+#design-matrix { table-layout: auto; }
+#design-matrix thead th { width: 33%; }
+#design-matrix thead th:first-child { width: 1px; }
+#design-matrix tbody th strong { white-space: nowrap; }
 td.design { position: relative; background: #eef4fb; border-inline: 1px solid #d6e1ee; }
 td.design:hover, td.design.active { background: #e2edf9; }
 .design-trigger { display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 0; color: inherit; font: inherit; font-weight: bold; font-variant-numeric: tabular-nums; }
