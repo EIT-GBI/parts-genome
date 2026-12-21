@@ -60,12 +60,14 @@ export function retainIntronFlanks(retained, exons) {
   return flanks.length ? mergeSpans([...retained, ...flanks]) : retained;
 }
 
+export const coreUtrSpans = ({features}) => [...(features['5′ UTR'] ?? []), ...(features['3′ UTR'] ?? [])];
+
 export function withCoreDesign(gene) {
   const core = gene.designs.core;
   if (!core) return gene;
-  const utr5 = gene.features['5′ UTR'] ?? [];
-  const hasMissingUtr = utr5.some(([start, end]) => overlapLength(core.retained, start, end) !== end - start);
-  const withUtr = hasMissingUtr ? mergeSpans([...core.retained, ...utr5]) : core.retained;
+  const utrs = coreUtrSpans(gene);
+  const hasMissingUtr = utrs.some(([start, end]) => overlapLength(core.retained, start, end) !== end - start);
+  const withUtr = hasMissingUtr ? mergeSpans([...core.retained, ...utrs]) : core.retained;
   const retained = retainIntronFlanks(withUtr, gene.features.Exon);
   if (retained === core.retained) return gene;
   const native = retained.reduce((bp, [start, end]) => bp + end - start, 0);

@@ -2,7 +2,7 @@
 
 Chromosome 21 minimisation designs for 26 coding genes with HAP‑1 Toronto fitness below −0.4 in hg38 chr21:12,000,001–46,709,983. The cohort excludes B3GALT5. [Open the dashboard](https://eit-gbi.github.io/parts-genome/)
 
-The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. The Core strategy includes the measured 3′ UTR FWHM cutoff and length adjustment. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
+The site runs on GitHub Pages. JavaScript handles strategy navigation, isoform selection, segment edits, undo, plotting, and draft FASTA, BED and coordinate-map exports in the browser. Each draft ZIP includes the chosen transcripts, interval changes and sequence checksums. Core preserves the full 5′ and 3′ UTRs and shows the measured FWHM boundary for reference. Inclusive includes ATAC-seq peaks measured in wild-type HAP1 cells.
 
 ## Native loci
 
@@ -12,7 +12,7 @@ Native uses the same genes and order as MiniECv3. Each continuous hg38 interval 
 
 Core and Synthetic group consecutive retained exons into blocks under 1,000 bp using the smallest total length of restored intron sequence. At each selected junction, the design retains up to 100 bp from each native intron end. Flanks that meet or overlap retain the entire intron. A single exon of 1,000 bp or longer keeps its full retained sequence in its own block. The plan follows the selected RefSeq isoform.
 
-Core restores every annotated 5′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. The default 6-gene run gains 2,314 bp of 5′ UTR and 417 bp net of intron flanks. The default 26-gene run gains 7,277 bp of 5′ UTR and 1,013 bp net of intron flanks.
+Core retains every annotated 5′ and 3′ UTR interval of the selected RefSeq transcript before computing the intron flank plan. Refinements preserve those intervals in full. Compared with the previous release, the default 6-gene run gains 7,858 bp of 3′ UTR and a net 200 bp of intron flanks. The default 26-gene run gains 14,065 bp of 3′ UTR and a net 982 bp of intron flanks.
 
 ## Synthetic elements and gene statistics
 

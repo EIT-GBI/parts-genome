@@ -1,4 +1,4 @@
-import {withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-full-utr5';
+import {withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-full-utrs';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 

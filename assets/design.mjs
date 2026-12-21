@@ -1,30 +1,12 @@
 import {syntheticDesign} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {watermarkGene, watermarkVersion} from './watermark.mjs?v=coding-watermark-v2';
 import {mergeSpans} from './segments.mjs?v=synthetic-intron-flanks';
+import {coreUtrSpans} from './core-introns.mjs?v=core-full-utrs';
 
 export {mergeSpans};
 
 const clipped = (spans, start, end) => mergeSpans(spans.map(([a, b]) => [Math.max(a, start), Math.min(b, end)]));
 const lengthOf = spans => spans.reduce((total, [a, b]) => total + b - a, 0);
-
-function trimUtr3(retained, gene, bounds, bp) {
-  const utr = gene.features['3′ UTR'];
-  if (!utr.length || !Number.isInteger(bp) || bp < 0 || bp > lengthOf(utr)) {
-    throw new Error('Choose a retained 3′ UTR length within the annotated transcript.');
-  }
-  const [low, high] = bounds;
-  const starts = [low, ...utr.map(([, end]) => end)];
-  const ends = [...utr.map(([start]) => start), high];
-  const outside = starts.flatMap((start, index) => clipped(retained, start, ends[index]));
-  const minus = gene.strand === '-';
-  for (const [start, end] of minus ? [...utr].reverse() : utr) {
-    const keep = Math.min(bp, end - start);
-    if (!keep) break;
-    outside.push(minus ? [end - keep, end] : [start, start + keep]);
-    bp -= keep;
-  }
-  return mergeSpans(outside);
-}
 
 function counts(design) {
   const native = lengthOf(design.retained);
@@ -48,11 +30,7 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
 
   for (const edit of edits) {
     if (!edit || typeof edit !== 'object') throw new Error('Choose an interval and an action.');
-    if (edit.action === 'utr3') {
-      if (strategy !== 'core') throw new Error('3′ UTR cutoff adjustment is available for Core.');
-      retained = trimUtr3(retained, gene, design.bounds, edit.bp);
-      continue;
-    }
+    if (edit.action === 'utr3' && strategy === 'core') throw new Error('Core keeps the full 5′ and 3′ UTRs.');
     const [start, end] = interval(edit.start, edit.end);
     switch (edit.action) {
       case 'retain':
@@ -77,6 +55,10 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
     }
   }
 
+  if (strategy === 'core' && coreUtrSpans(gene).some(([start, end]) =>
+    !retained.some(([left, right]) => left <= start && end <= right))) {
+    throw new Error('Core keeps the full 5′ and 3′ UTRs.');
+  }
   if (!retained.length) throw new Error('Keep at least one native base in the draft.');
   for (const anchor of Object.keys(design.events).map(Number)) {
     if (!retained.some(([a, b]) => a <= anchor && anchor <= b)) {

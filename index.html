@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=composition-textures">
-  <script type="module" src="./assets/workbench.js?v=composition-textures"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=core-full-utrs">
+  <script type="module" src="./assets/workbench.js?v=core-full-utrs"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv?v=core-26">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=core-26">Download all 7 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=core-full-utrs">Download all 7 designs</a>
     </nav>
   </header>
   <main>
@@ -74,15 +74,15 @@
           <th scope="row"><strong>Core</strong><small>Minimal minimal</small></th>
           <td class="empty"></td>
           <td class="design" data-run="core-six">
-            <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 29,721 bp">29,721 bp</button>
+            <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 37,779 bp">37,779 bp</button>
             <div class="design-links">
-              <a download href="./downloads/core-six.zip?v=core-full-utr5" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/core-six.zip?v=core-full-utrs" aria-label="Core, 6 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
           <td class="design" data-run="core-26">
-            <button type="button" class="design-trigger" data-design="core-26" aria-controls="refinement" aria-expanded="false" aria-label="Core, 26 genes, 124,605 bp">124,605 bp</button>
+            <button type="button" class="design-trigger" data-design="core-26" aria-controls="refinement" aria-expanded="false" aria-label="Core, 26 genes, 139,652 bp">139,652 bp</button>
             <div class="design-links">
-              <a download href="./downloads/core-26.zip" aria-label="Core, 26 genes, FASTA and BED">FASTA + BED</a>
+              <a download href="./downloads/core-26.zip?v=core-full-utrs" aria-label="Core, 26 genes, FASTA and BED">FASTA + BED</a>
             </div>
           </td>
         </tr>
@@ -175,11 +175,7 @@
         <p id="action-status" role="status"></p>
         <div id="utr3-tools" class="controls utr3-tools" hidden>
           <button id="utr3-zoom" type="button" aria-pressed="false">Zoom to 3′ UTR</button>
-          <div id="utr3-edit" class="controls" hidden>
-            <label>Retained 3′ UTR <input id="utr3-bp" type="range" min="0" step="1"></label>
-            <output id="utr3-length" for="utr3-bp"></output>
-            <button id="utr3-fwhm" type="button">Use FWHM cut</button>
-          </div>
+          <span id="utr3-length"></span>
           <span id="utr3-evidence" class="muted"></span>
         </div>
         <p id="track-status" role="status"></p>
