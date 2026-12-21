@@ -8,15 +8,17 @@ import {withCoreRunTotals} from '../assets/core-introns.mjs';
 import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {exportRun} from '../assets/design.mjs';
 import {exportNativeRun} from '../assets/native.mjs';
+import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, withInclusiveRunTotals} from '../assets/inclusive-atac.mjs';
 
 const requested = process.argv.slice(2);
-const selections = new Set(requested.length ? requested : ['core', 'core-full-utr', 'native', 'synthetic', 'regulatory-aware-three']);
+const selections = new Set(requested.length ? requested : ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware-three']);
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
 const downloads = new URL('downloads/', site);
 const json = async name => JSON.parse(await readFile(new URL(name, data), 'utf8'));
 const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
-const dashboard = withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic);
+const dashboard = withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic),
+  await json('atac-sources.json'));
 const supported = ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware'];
 for (const selection of selections) {
   const strategy = dashboard.runs[selection]?.strategy ?? selection;
@@ -28,6 +30,17 @@ async function readReference(start, end) {
   if (!tile) throw new Error(`Missing hg38 interval ${start}–${end}.`);
   if (!referenceTiles.has(tile.file)) referenceTiles.set(tile.file, readFile(new URL(tile.file, data), 'utf8'));
   return (await referenceTiles.get(tile.file)).slice(start - tile.start, end - tile.start);
+}
+let regionalReference;
+async function readRegionalReference(start, end) {
+  const {region} = dashboard.sources;
+  if (start < region.start || end > region.end || end <= start) throw new Error(`Missing hg38 interval ${start}–${end}.`);
+  regionalReference ??= readFile(new URL(dashboard.runs.native.reference.file, data)).then(compressed => {
+    const sequence = gunzipSync(compressed).toString('ascii');
+    if (sequence.length !== region.end - region.start) throw new Error('The regional hg38 reference is incomplete.');
+    return sequence;
+  });
+  return (await regionalReference).slice(start - region.start, end - region.start);
 }
 
 const scratch = await mkdtemp(join(tmpdir(), 'parts-genome-downloads-'));
@@ -44,11 +57,14 @@ try {
     let files;
     if (selections.has(name) || selections.has(run.strategy)) {
       if (run.strategy === 'native') {
-        const sequence = gunzipSync(await readFile(new URL(run.reference.file, data))).toString('ascii');
-        const {region} = dashboard.sources;
-        if (sequence.length !== region.end - region.start) throw new Error('The Native hg38 reference is incomplete.');
         files = await exportNativeRun(run, dashboard.sources, run.genes.map(gene => dashboard.genes[gene]),
-          (start, end) => sequence.slice(start - region.start, end - region.start));
+          readRegionalReference);
+      } else if (run.strategy === 'inclusive') {
+        const ids = new Set([hap1Source.id]);
+        const config = dashboard.inclusiveAtac;
+        const sources = {...dashboard.sources, atac: inclusiveAtacProvenance(dashboard.sources.atac, ids, config)};
+        const loadGene = gene => inclusiveWithAtac(dashboard.genes[gene], ids, config);
+        files = await exportRun(name, run, sources, {}, loadGene, readRegionalReference);
       } else {
         files = await exportRun(name, run, dashboard.sources, {}, gene => dashboard.genes[gene], readReference, {synthetic});
       }

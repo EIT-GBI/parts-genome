@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {gunzipSync} from 'node:zlib';
 import {withCoreDesign, withCoreRunTotals} from '../assets/core-introns.mjs';
 import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
 import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {watermarkGene} from '../assets/watermark.mjs';
+import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from '../assets/inclusive-atac.mjs';
 
 const root = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
 const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
-const data = withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic);
+const data = withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic),
+  await json('atac-sources.json'));
 const loadGene = async (symbol, accession) => accession
   ? withCoreDesign((await json(`genes/${symbol}/${accession}.json`)).row) : data.genes[symbol];
 const referenceFiles = new Map();
+let regionalReference;
 async function readReference(start, end) {
   const chunk = data.reference.find(part => part.start <= start && end <= part.end);
-  assert(chunk, `Missing hg38 interval ${start}–${end}`);
+  if (!chunk) {
+    const {region} = data.sources;
+    assert(region.start <= start && end <= region.end, `Missing hg38 interval ${start}–${end}`);
+    regionalReference ??= readFile(new URL(data.runs.native.reference.file, root)).then(gunzipSync);
+    return (await regionalReference).toString('ascii', start - region.start, end - region.start);
+  }
   if (!referenceFiles.has(chunk.file)) referenceFiles.set(chunk.file, readFile(new URL(chunk.file, root), 'utf8'));
   return (await referenceFiles.get(chunk.file)).slice(start - chunk.start, end - chunk.start);
 }
@@ -27,10 +36,13 @@ let records = 0;
 let runs = 0;
 for (const [name, run] of Object.entries(data.runs)) {
   if (run.strategy === 'native') continue;
-  const baseline = await exportRun(name, run, data.sources, {}, loadGene, readReference, {synthetic});
-  const marked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
-  const repeated = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2026', noncoding: true, synthetic});
-  const changed = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed: '2027', noncoding: true, synthetic});
+  const loadRunGene = run.strategy === 'inclusive'
+    ? async symbol => inclusiveWithAtac(await loadGene(symbol), new Set([hap1Source.id]), data.inclusiveAtac)
+    : loadGene;
+  const baseline = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {synthetic});
+  const marked = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {seed: '2026', noncoding: true, synthetic});
+  const repeated = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {seed: '2026', noncoding: true, synthetic});
+  const changed = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {seed: '2027', noncoding: true, synthetic});
   assert.deepEqual(marked, repeated);
   assert.notEqual(marked[`${name}.fa`], changed[`${name}.fa`]);
   assert.equal(baseline[`${name}.mapping.tsv`], marked[`${name}.mapping.tsv`]);
@@ -89,10 +101,10 @@ for (const [name, run] of Object.entries(data.runs)) {
     assert.equal([...original[i]].filter((base, j) => base !== withMarks[i][j]).length, observed[i].size);
   }
   const seed = '2026';
-  const codingOnly = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed, synthetic});
-  const noncodingOnly = await exportRun(name, run, data.sources, {}, loadGene, readReference,
+  const codingOnly = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {seed, synthetic});
+  const noncodingOnly = await exportRun(name, run, data.sources, {}, loadRunGene, readReference,
     {seed, coding: false, noncoding: true, synthetic});
-  const unmarked = await exportRun(name, run, data.sources, {}, loadGene, readReference, {seed, coding: false, synthetic});
+  const unmarked = await exportRun(name, run, data.sources, {}, loadRunGene, readReference, {seed, coding: false, synthetic});
   assert.deepEqual(unmarked, baseline);
   for (const [files, kind] of [[codingOnly, 'CDS'], [noncodingOnly, 'noncoding']]) {
     const {watermark, sequences: markedGenes} = JSON.parse(files['manifest.json']);

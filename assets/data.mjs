@@ -1,6 +1,7 @@
 import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-variants';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
+import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=atac-50kb';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -20,10 +21,11 @@ function load(path, format = 'json') {
 }
 
 let dashboard;
-export const loadAtacSources = () => load('atac-sources.json?v=inclusive-atac-sources');
+const loadAtacSources = () => load('atac-sources.json?v=atac-50kb');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=strategy-order'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'),
-]).then(([snapshot, parts, stats]) => withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats})).catch(error => {
+  load('dashboard.json?v=atac-50kb'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'), loadAtacSources(),
+]).then(([snapshot, parts, stats, atac]) =>
+  withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats}), atac)).catch(error => {
   dashboard = undefined;
   throw error;
 });
@@ -46,7 +48,12 @@ export async function loadGene(gene, transcript) {
 export async function loadTracks(gene, strategy, transcript, selectedRow) {
   const {row, figures} = await transcriptAsset(gene, transcript);
   const core = isCoreStrategy(strategy);
-  const design = (selectedRow ?? (core ? withCoreDesign(row) : row)).designs[strategy];
+  let current = selectedRow ?? (core ? withCoreDesign(row) : row);
+  if (strategy === 'inclusive' && !selectedRow) {
+    const {inclusiveAtac} = await loadDashboard();
+    current = inclusiveWithAtac(row, new Set([hap1Source.id]), inclusiveAtac);
+  }
+  const design = current.designs[strategy];
   if (!design) throw new Error('This gene is outside the selected strategy.');
   const figure = structuredClone(core ? figures.core : figures.other);
   const [start, end] = design.bounds;
@@ -60,11 +67,17 @@ export async function loadTracks(gene, strategy, transcript, selectedRow) {
   signal.x = points.map(([position]) => position);
   signal.y = points.map(([, value]) => value);
   if (strategy === 'inclusive') {
-    const {hap1, added} = selectedRow?.atacTracks ?? {hap1: row.features.ATAC, added: []};
+    const {atacTracks: {hap1, added}, atacWindow} = current;
     const [hap1Signal, ...extraSignals] = await Promise.all([
-      hap1 ? load('hap1-atac-signal.json?v=hap1-atac-track') : null,
-      ...added.map(({id}) => load(`atac-signal/${encodeURIComponent(id)}.json?v=detailed-atac`)),
+      hap1 ? load('hap1-atac-signal.json?v=atac-50kb') : null,
+      ...added.map(({id}) => load(`atac-signal/${encodeURIComponent(id)}.json?v=atac-50kb`)),
     ]);
+    if (atacWindow) {
+      figure.layout.shapes = [...(figure.layout.shapes ?? []), ...atacWindow.map(position => ({
+        type: 'line', xref: 'x', yref: 'paper', x0: position, x1: position, y0: 0, y1: 1,
+        line: {color: '#7852a3', width: 1, dash: 'dot'},
+      }))];
+    }
     if (hap1Signal) {
       const {rpm, ...coverage} = hap1Signal.genes[gene];
       addAtacTrack(figure, {...coverage, values: rpm}, hap1);

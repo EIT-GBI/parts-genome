@@ -179,6 +179,7 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
     retained: design.retained, toronto_score: gene.fitness, ambiguous_bp: (sequence.match(/N/g) ?? []).length,
     sha256: await sha256(sequence), ...counts(design),
   };
+  if (gene.atacWindow && strategy === 'inclusive') manifest.atac_search_window_hg38 = gene.atacWindow;
   if (marks) manifest.watermark = marks.summary;
   if (design.synthetic_parts) manifest.synthetic_parts = design.synthetic_parts;
   bed.sort((a, b) => a[1] - b[1] || a[2] - b[2] || compareText(a[3], b[3]));

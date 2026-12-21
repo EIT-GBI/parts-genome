@@ -1,33 +1,52 @@
-import {mergeSpans} from './design.mjs?v=promoter-categories';
+import {mergeSpans} from './segments.mjs?v=strategy-composition';
 
 export const hap1Source = {id: 'hap1', label: 'HAP-1', group: 'Cell lines'};
 export const usesDefaultAtac = ids => ids.size === 1 && ids.has(hap1Source.id);
 
-export function inclusiveWithAtac(row, ids, catalogue, {padding, chromosomeBp}) {
-  if (usesDefaultAtac(ids)) return row;
-
-  const {designs, features, locus: [start, end]} = row;
-  const hap1 = ids.has(hap1Source.id) ? features.ATAC : null;
-  const added = catalogue.filter(source => ids.has(source.id)).map(({id, label, intervals}) => ({
-    id, label, peaks: intervals.filter(([left, right]) => left < end && start < right),
+export function inclusiveWithAtac(row, ids, {datasets, hap1Peaks, searchFlankBp, padding, chromosomeBp}) {
+  const {designs, features} = row;
+  const base = designs['regulatory-aware'];
+  if (!ids.size) {
+    return {...row, bounds: base.bounds, features: {...features, ATAC: []},
+      atacTracks: {hap1: null, added: []}, designs: {...designs, inclusive: base}};
+  }
+  const exons = features.Exon;
+  const left = Math.max(0, exons[0][0] - searchFlankBp);
+  const right = Math.min(chromosomeBp, exons.at(-1)[1] + searchFlankBp);
+  const inWindow = intervals => intervals.filter(([start, end]) => start < right && left < end)
+    .map(([start, end]) => [Math.max(left, start), Math.min(right, end)]);
+  const hap1 = ids.has(hap1Source.id) ? inWindow(hap1Peaks) : null;
+  const added = datasets.filter(source => ids.has(source.id)).map(({id, label, intervals}) => ({
+    id, label, peaks: inWindow(intervals),
   }));
   const peaks = mergeSpans([...(hap1 ?? []), ...added.flatMap(source => source.peaks)]);
-  const padded = peaks.map(([left, right]) => [Math.max(0, left - padding), Math.min(chromosomeBp, right + padding)]);
-  const base = designs['regulatory-aware'];
+  const padded = peaks.map(([start, end]) => [Math.max(left, start - padding), Math.min(right, end + padding)]);
   const retained = mergeSpans([...base.retained, ...padded]);
-  const bounds = [Math.min(start, padded[0]?.[0] ?? start), Math.max(end, padded.at(-1)?.[1] ?? end)];
+  const bounds = [Math.min(left, base.bounds[0]), Math.max(right, base.bounds[1])];
   const bp = retained.reduce((sum, [left, right]) => sum + right - left, 0);
-  return {...row, bounds, features: {...features, ATAC: peaks}, atacTracks: {hap1, added},
+  return {...row, bounds, atacWindow: [left, right], features: {...features, ATAC: peaks}, atacTracks: {hap1, added},
     designs: {...designs, inclusive: {...base, retained, bounds, bp, native_bp: bp, intervals: retained.length}}};
 }
 
-export function inclusiveAtacProvenance(source, ids, catalogue) {
-  if (usesDefaultAtac(ids)) return source;
-  const selected = catalogue.filter(item => ids.has(item.id)).map(({intervals, ...metadata}) => metadata);
+export function withInclusiveRunTotals(dashboard, catalogue) {
+  const run = dashboard.runs.inclusive;
+  const inclusiveAtac = {...catalogue, padding: dashboard.sources.atac.feature_padding_bp,
+    chromosomeBp: dashboard.sources.region.chromosome_bp};
+  const ids = new Set([hap1Source.id]);
+  const bp = run.genes.reduce((total, gene) =>
+    total + inclusiveWithAtac(dashboard.genes[gene], ids, inclusiveAtac).designs.inclusive.bp, 0);
+  return {...dashboard, inclusiveAtac, runs: {...dashboard.runs, inclusive: {...run, bp}}};
+}
+
+export function inclusiveAtacProvenance(source, ids, {datasets, searchFlankBp}) {
+  const search = {flank_bp: searchFlankBp, anchor: 'Selected RefSeq transcript span', bounds: 'Clipped to chromosome bounds'};
+  const policy = 'Retain the portion of each ATAC peak within the transcript and its flanks. Clip feature padding to that window and merge with the Regulatory-aware intervals.';
+  if (usesDefaultAtac(ids)) return {...source, policy, search};
+  const selected = datasets.filter(item => ids.has(item.id)).map(({intervals, ...metadata}) => metadata);
   if (ids.has(hap1Source.id)) selected.unshift({...hap1Source, ...source});
   return {
     assembly: source.assembly, feature_padding_bp: source.feature_padding_bp,
-    policy: 'Merge the selected ATAC peak sets that overlap each original locus, with feature padding.',
+    policy, search,
     selected_sources: selected,
   };
 }
