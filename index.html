@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=core-variants">
-  <script type="module" src="./assets/workbench.js?v=atac-promoter"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=gene-composition">
+  <script type="module" src="./assets/workbench.js?v=gene-composition"></script>
 </head>
 <body>
   <header>
@@ -171,6 +171,11 @@
             <tbody id="promoter-evidence-rows"></tbody>
           </table>
         </details>
+        <section class="gene-composition" aria-labelledby="gene-composition-title">
+          <h3 id="gene-composition-title">Sequence composition</h3>
+          <div id="gene-composition-bar" class="composition-bar" aria-hidden="true"></div>
+          <div id="gene-composition-legend" class="composition-legend"></div>
+        </section>
         <div class="segment-header"><strong>Retained segments</strong><span id="segment-selection" class="muted"></span></div>
         <div id="retained-segments" class="segment-strip" role="group" aria-label="Cassette segments in reference-forward order"></div>
         <p id="segment-boundaries" class="muted" role="status"></p>

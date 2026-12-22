@@ -407,13 +407,32 @@ function renderStrategyTotals() {
     const label = `${format.format(total)} bp`;
     const scope = `${run.genes.length} genes`;
     control.setAttribute('aria-label', `${activeRun.data.strategies[run.strategy].name}, ${scope}, ${label}`);
-    renderCompositionBar(control, label, counts, total);
+    renderStrategyComposition(control, label, counts, total);
     totals.set(name, total);
   }
   return totals;
 }
 
-function renderCompositionBar(control, totalLabel, counts, total) {
+function compositionEntries(counts) {
+  return Object.entries(compositionLabels).flatMap(([category, name]) => {
+    const bp = counts.get(category);
+    return bp > 0 ? [{category, bp, label: `${name} · ${format.format(bp)} bp`}] : [];
+  });
+}
+
+function renderCompositionBar(bar, entries, total) {
+  bar.replaceChildren(...entries.map(({category, bp, label}) => {
+    const segment = document.createElement('span');
+    segment.dataset.category = category;
+    segment.dataset.bp = bp;
+    segment.style.width = `${bp / total * 100}%`;
+    segment.style.setProperty('--segment-color', segmentColors[category]);
+    segment.title = label;
+    return segment;
+  }));
+}
+
+function renderStrategyComposition(control, totalLabel, counts, total) {
   let bar = control.querySelector('.composition-bar');
   if (!bar) {
     const label = document.createElement('span');
@@ -424,32 +443,38 @@ function renderCompositionBar(control, totalLabel, counts, total) {
     control.replaceChildren(label, bar);
   }
   control.querySelector('.design-bp').textContent = totalLabel;
-  const entries = Object.entries(compositionLabels).filter(([category]) => counts.get(category) > 0);
-  const description = entries.map(([category, label]) => `${label} · ${format.format(counts.get(category))} bp`);
+  const entries = compositionEntries(counts);
+  const description = entries.map(({label}) => label);
   const title = description.join('\n');
   if (control.title === title) return;
   control.title = title;
   control.setAttribute('aria-description', description.join('. '));
-  bar.replaceChildren(...entries.map(([category], index) => {
-    const segment = document.createElement('span');
-    segment.dataset.category = category;
-    segment.dataset.bp = counts.get(category);
-    segment.style.width = `${counts.get(category) / total * 100}%`;
-    segment.style.setProperty('--segment-color', segmentColors[category]);
-    segment.title = description[index];
-    return segment;
-  }));
+  renderCompositionBar(bar, entries, total);
 }
 
-const compositionLegend = $('composition-legend');
-for (const [category, label] of Object.entries(compositionLabels)) {
+function compositionKey(category, label) {
   const item = document.createElement('span');
   item.className = 'composition-key';
   item.dataset.category = category;
   item.style.setProperty('--segment-color', segmentColors[category]);
   item.textContent = label;
-  compositionLegend.append(item);
+  return item;
 }
+
+function renderGeneComposition(design, row, strategy) {
+  const counts = new Map();
+  designComposition(design, row, strategy, counts);
+  const entries = compositionEntries(counts);
+  const bar = $('gene-composition-bar');
+  const title = entries.map(({label}) => label).join('\n');
+  if (bar.title === title) return;
+  bar.title = title;
+  renderCompositionBar(bar, entries, design.bp);
+  $('gene-composition-legend').replaceChildren(...entries.map(({category, label}) => compositionKey(category, label)));
+}
+
+const compositionLegend = $('composition-legend');
+compositionLegend.append(...Object.entries(compositionLabels).map(([category, label]) => compositionKey(category, label)));
 compositionLegend.hidden = false;
 
 function renderAtacControls() {
@@ -513,10 +538,13 @@ function refreshAtacSelection() {
 }
 
 function renderDraft() {
-  const design = currentDesign();
+  const {gene, name, run: {strategy}} = activeRun;
+  const row = designRow(geneRow(gene), strategy);
+  const design = currentDesign(gene, name, row);
   const bp = design.bp;
-  const total = renderStrategyTotals().get(activeRun.name);
-  const native = activeRun.run.strategy === 'native';
+  const total = renderStrategyTotals().get(name);
+  renderGeneComposition(design, row, strategy);
+  const native = strategy === 'native';
   $('edit-actions').hidden = native;
   $('watermark-controls').hidden = native;
   $('native-flank-controls').hidden = !native;
@@ -524,9 +552,8 @@ function renderDraft() {
     $('native-flank').disabled = busy;
     $('native-flank').max = nativeFlankLimit(activeRun.run.genes.map(gene => geneRow(gene)), activeRun.data.sources.region);
   }
-  const current = retained();
-  const lostCds = geneRow().features.CDS.reduce((lost, [a, b]) =>
-    lost + b - a - current.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0), 0);
+  const lostCds = row.features.CDS.reduce((lost, [a, b]) =>
+    lost + b - a - design.retained.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0), 0);
   const coding = lostCds ? ` Draft removes ${format.format(lostCds)} coding bp.` : '';
   $('draft-info').textContent = native
     ? `${activeRun.gene}: ${format.format(bp)} bp · chr21:${coordinateRange(...design.bounds)} · Stitched: ${format.format(total)} bp`
