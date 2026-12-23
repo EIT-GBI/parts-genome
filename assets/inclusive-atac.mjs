@@ -30,13 +30,14 @@ export function inclusiveWithAtac(row, ids, {datasets, hap1Peaks, searchFlankBp,
 }
 
 export function withInclusiveRunTotals(dashboard, catalogue) {
-  const run = dashboard.runs.inclusive;
   const inclusiveAtac = {...catalogue, padding: dashboard.sources.atac.feature_padding_bp,
     chromosomeBp: dashboard.sources.region.chromosome_bp};
   const ids = new Set([hap1Source.id]);
-  const bp = run.genes.reduce((total, gene) =>
-    total + inclusiveWithAtac(dashboard.genes[gene], ids, inclusiveAtac).designs.inclusive.bp, 0);
-  return {...dashboard, inclusiveAtac, runs: {...dashboard.runs, inclusive: {...run, bp}}};
+  const runs = Object.fromEntries(Object.entries(dashboard.runs).map(([name, run]) => [name, run.strategy === 'inclusive'
+    ? {...run, bp: run.genes.reduce((total, gene) =>
+      total + inclusiveWithAtac(dashboard.genes[gene], ids, inclusiveAtac).designs.inclusive.bp, 0)}
+    : run]));
+  return {...dashboard, inclusiveAtac, runs};
 }
 
 export function inclusiveAtacProvenance(source, ids, {datasets, searchFlankBp}) {

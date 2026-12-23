@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
 import {withCoreDesign, withCoreRunTotals} from '../assets/core-introns.mjs';
-import {assembleGene, exportRun, refineDesign} from '../assets/design.mjs';
+import {assembleGene, exportRun, refineDesign, withIntermediateRunTotals} from '../assets/design.mjs';
 import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
 import {watermarkGene} from '../assets/watermark.mjs';
 import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from '../assets/inclusive-atac.mjs';
@@ -10,7 +10,8 @@ import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from '../assets/i
 const root = new URL('../data/', import.meta.url);
 const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
 const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
-const data = withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic),
+const data = withInclusiveRunTotals(
+  withSyntheticRunTotals(withIntermediateRunTotals(withCoreRunTotals(await json('dashboard.json'))), synthetic),
   await json('atac-sources.json'));
 const loadGene = async (symbol, accession) => accession
   ? withCoreDesign((await json(`genes/${symbol}/${accession}.json`)).row) : data.genes[symbol];

@@ -81,7 +81,8 @@ export function syntheticDesign(gene, config, overrides) {
 }
 
 export function withSyntheticRunTotals(dashboard, config) {
-  const run = dashboard.runs.synthetic;
-  const bp = run.genes.reduce((total, gene) => total + syntheticDesign(dashboard.genes[gene], config).bp, 0);
-  return {...dashboard, syntheticConfig: config, runs: {...dashboard.runs, synthetic: {...run, bp}}};
+  const runs = Object.fromEntries(Object.entries(dashboard.runs).map(([name, run]) => [name, run.strategy === 'synthetic'
+    ? {...run, bp: run.genes.reduce((total, gene) => total + syntheticDesign(dashboard.genes[gene], config).bp, 0)}
+    : run]));
+  return {...dashboard, syntheticConfig: config, runs};
 }

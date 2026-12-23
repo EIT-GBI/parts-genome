@@ -33,6 +33,29 @@ function counts(design) {
   return {native_bp: native, added_bp: added, bp: native + added, intervals: design.retained.length};
 }
 
+const enhancerPaddingBp = 100;
+
+export function withIntermediateDesign(gene) {
+  const base = gene.designs['regulatory-aware'];
+  const [low, high] = base.bounds;
+  const excludedEnhancers = mergeSpans(gene.features.rE2G.map(([start, end]) =>
+    [Math.max(low, start - enhancerPaddingBp), Math.min(high, end + enhancerPaddingBp)]));
+  const edits = excludedEnhancers.map(([start, end]) => ({action: 'remove', start: start + 1, end}));
+  const intermediate = {...refineDesign(gene, 'regulatory-aware', edits, base), excludedEnhancers};
+  return {...gene, designs: {...gene.designs, intermediate}};
+}
+
+export function withIntermediateRunTotals(dashboard) {
+  const run = dashboard.runs['intermediate-sod1'];
+  const genes = {...dashboard.genes};
+  let bp = 0;
+  for (const gene of run.genes) {
+    genes[gene] = withIntermediateDesign(genes[gene]);
+    bp += genes[gene].designs.intermediate.bp;
+  }
+  return {...dashboard, genes, runs: {...dashboard.runs, 'intermediate-sod1': {...run, bp}}};
+}
+
 export function refineDesign(gene, strategy, edits, design = gene.designs[strategy]) {
   if (!design) throw new Error('This gene is outside the selected strategy.');
   if (!Array.isArray(edits) || edits.length > 200) throw new Error('Submit up to 200 interval changes.');
@@ -82,6 +105,10 @@ export function refineDesign(gene, strategy, edits, design = gene.designs[strate
   if (strategy === 'core-full-utr' && coreUtrSpans(gene).some(([start, end]) =>
     !retained.some(([left, right]) => left <= start && end <= right))) {
     throw new Error('Core Full UTR keeps the full 5′ and 3′ UTRs.');
+  }
+  if (strategy === 'intermediate' && design.excludedEnhancers.some(([start, end]) =>
+    retained.some(([left, right]) => left < end && start < right))) {
+    throw new Error('Intermediate excludes rE2G enhancers and their padding.');
   }
   if (!retained.length) throw new Error('Keep at least one native base in the draft.');
   for (const anchor of Object.keys(design.events).map(Number)) {
@@ -180,6 +207,7 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
     sha256: await sha256(sequence), ...counts(design),
   };
   if (gene.atacWindow && strategy === 'inclusive') manifest.atac_search_window_hg38 = gene.atacWindow;
+  if (strategy === 'intermediate') manifest.excluded_enhancers_hg38 = design.excludedEnhancers;
   if (marks) manifest.watermark = marks.summary;
   if (design.synthetic_parts) manifest.synthetic_parts = design.synthetic_parts;
   bed.sort((a, b) => a[1] - b[1] || a[2] - b[2] || compareText(a[3], b[3]));

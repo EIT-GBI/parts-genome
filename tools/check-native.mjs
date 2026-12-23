@@ -1,14 +1,23 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {gunzipSync} from 'node:zlib';
+import {gunzipSync, inflateRawSync} from 'node:zlib';
 import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from '../assets/native.mjs';
+import {readZipEntries, zipFiles} from '../assets/zip.mjs';
 
 const data = new URL('../data/', import.meta.url);
 const json = async name => JSON.parse(await readFile(new URL(name, data)));
 const dashboard = await json('dashboard.json');
 const {native} = dashboard.runs;
 const {region} = dashboard.sources;
+for (const name of ['native', 'native-sod1']) {
+  const archive = await readFile(new URL(`../downloads/${name}.zip`, data));
+  const entries = readZipEntries(archive);
+  const bundle = readZipEntries(new Uint8Array(await zipFiles(entries).arrayBuffer()));
+  const fasta = bundle['native.fa'];
+  const dna = (fasta.method === 8 ? inflateRawSync(fasta.data) : Buffer.from(fasta.data)).toString('ascii');
+  assert.equal(dna.trimEnd().split('\n').slice(1).join('').length, dashboard.runs[name].bp);
+}
 assert.deepEqual(native.genes, dashboard.runs['miniec-v3'].genes);
 const genes = native.genes.map(name => dashboard.genes[name]);
 const reference = gunzipSync(await readFile(new URL(native.reference.file, data))).toString('ascii');

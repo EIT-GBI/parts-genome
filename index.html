@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromosome 21 strategy designs</title>
-  <link rel="stylesheet" href="./assets/style.css?v=gene-composition">
-  <script type="module" src="./assets/workbench.js?v=gene-composition"></script>
+  <link rel="stylesheet" href="./assets/style.css?v=sod1-runs">
+  <script type="module" src="./assets/workbench.js?v=sod1-runs"></script>
 </head>
 <body>
   <header>
     <h1>Chromosome 21 strategy designs</h1>
     <nav aria-label="Dashboard downloads">
       <a download href="./downloads/genes.csv?v=core-26">Gene list CSV</a>
-      <a id="export-all" download href="./downloads/all.zip?v=atac-promoter">Download all 9 designs</a>
+      <a id="export-all" download href="./downloads/all.zip?v=sod1-runs">Download all 17 designs</a>
     </nav>
   </header>
   <main>
@@ -20,14 +20,21 @@
       <thead>
         <tr>
           <th scope="col">Strategy</th>
-          <th scope="col">3 genes</th>
-          <th scope="col">6 genes</th>
-          <th scope="col">26 genes</th>
+          <th scope="col"><div class="column-heading">1 gene (SOD1)<button type="button" class="edit-link" data-export-count="1" aria-label="Download ZIP for all SOD1 designs">Download ZIP</button></div></th>
+          <th scope="col"><div class="column-heading">3 genes<button type="button" class="edit-link" data-export-count="3" aria-label="Download ZIP for the 3-gene column">Download ZIP</button></div></th>
+          <th scope="col"><div class="column-heading">6 genes<button type="button" class="edit-link" data-export-count="6" aria-label="Download ZIP for the 6-gene column">Download ZIP</button></div></th>
+          <th scope="col"><div class="column-heading">26 genes<button type="button" class="edit-link" data-export-count="26" aria-label="Download ZIP for the 26-gene column">Download ZIP</button></div></th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <th scope="row"><strong>Native</strong><small>Stitched reference loci</small></th>
+          <th scope="row"><strong>Native</strong><small>Reference loci</small></th>
+          <td class="design" data-run="native-sod1">
+            <button type="button" class="design-trigger" data-design="native-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Native, 1 gene, 92,223 bp">92,223 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/native-sod1.zip" aria-label="Native, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="design" data-run="native">
             <button type="button" class="design-trigger" data-design="native" aria-controls="refinement" aria-expanded="false" aria-label="Native, 3 genes, 433,678 bp">433,678 bp</button>
             <div class="design-links">
@@ -39,6 +46,12 @@
         </tr>
         <tr>
           <th scope="row"><strong>MiniECv3</strong><small>Akase intron-shortening rules</small></th>
+          <td class="design" data-run="miniec-v3-sod1">
+            <button type="button" class="design-trigger" data-design="miniec-v3-sod1" aria-controls="refinement" aria-expanded="false" aria-label="MiniECv3, 1 gene, 7,134 bp">7,134 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/miniec-v3-sod1.zip" aria-label="MiniECv3, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="design" data-run="miniec-v3">
             <button type="button" class="design-trigger" data-design="miniec-v3" aria-controls="refinement" aria-expanded="false" aria-label="MiniECv3, 3 genes, 31,603 bp">31,603 bp</button>
             <div class="design-links">
@@ -49,7 +62,13 @@
           <td class="empty"></td>
         </tr>
         <tr>
-          <th scope="row"><strong>Inclusive</strong><small id="inclusive-atac-summary">HAP1 ATAC · TSS ±50 kb</small></th>
+          <th scope="row"><strong>Inclusive</strong><small>ATAC · TSS ±50 kb</small></th>
+          <td class="design" data-run="inclusive-sod1">
+            <button type="button" class="design-trigger" data-design="inclusive-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Inclusive, 1 gene, 3,367 bp">3,367 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/inclusive-sod1.zip" aria-label="Inclusive, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="empty"></td>
           <td class="design" data-run="inclusive">
             <button type="button" class="design-trigger" data-design="inclusive" aria-controls="refinement" aria-expanded="false" aria-label="Inclusive, 6 genes, 67,712 bp">67,712 bp</button>
@@ -61,6 +80,12 @@
         </tr>
         <tr>
           <th scope="row"><strong>Regulatory-aware</strong><small>Maximal minimal</small></th>
+          <td class="design" data-run="regulatory-aware-sod1">
+            <button type="button" class="design-trigger" data-design="regulatory-aware-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Regulatory-aware, 1 gene, 3,367 bp">3,367 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/regulatory-aware-sod1.zip" aria-label="Regulatory-aware, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="design" data-run="regulatory-aware-three">
             <button type="button" class="design-trigger" data-design="regulatory-aware-three" aria-controls="refinement" aria-expanded="false" aria-label="Regulatory-aware, 3 genes, 33,334 bp">33,334 bp</button>
             <div class="design-links">
@@ -76,7 +101,25 @@
           <td class="empty"></td>
         </tr>
         <tr>
+          <th scope="row"><strong>Intermediate</strong><small>Maximal minimal with enhancers excluded</small></th>
+          <td class="design" data-run="intermediate-sod1">
+            <button type="button" class="design-trigger" data-design="intermediate-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Intermediate, 1 gene, 2,395 bp">2,395 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/intermediate-sod1.zip" aria-label="Intermediate, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
+          <td class="empty"></td>
+          <td class="empty"></td>
+          <td class="empty"></td>
+        </tr>
+        <tr>
           <th scope="row"><strong>Core Full UTR</strong><small>Full 5′ and 3′ UTRs</small></th>
+          <td class="design" data-run="core-full-utr-sod1">
+            <button type="button" class="design-trigger" data-design="core-full-utr-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Core Full UTR, 1 gene, 1,395 bp">1,395 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/core-full-utr-sod1.zip" aria-label="Core Full UTR, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="empty"></td>
           <td class="design" data-run="core-full-utr-six">
             <button type="button" class="design-trigger" data-design="core-full-utr-six" aria-controls="refinement" aria-expanded="false" aria-label="Core Full UTR, 6 genes, 37,779 bp">37,779 bp</button>
@@ -93,6 +136,12 @@
         </tr>
         <tr>
           <th scope="row"><strong>Core</strong><small>Truncated 3′ UTR</small></th>
+          <td class="design" data-run="core-sod1">
+            <button type="button" class="design-trigger" data-design="core-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Core, 1 gene, 1,099 bp">1,099 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/core-sod1.zip" aria-label="Core, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="empty"></td>
           <td class="design" data-run="core-six">
             <button type="button" class="design-trigger" data-design="core-six" aria-controls="refinement" aria-expanded="false" aria-label="Core, 6 genes, 29,721 bp">29,721 bp</button>
@@ -104,6 +153,12 @@
         </tr>
         <tr>
           <th scope="row"><strong>Synthetic</strong><small>Minimal synthetic</small></th>
+          <td class="design" data-run="synthetic-sod1">
+            <button type="button" class="design-trigger" data-design="synthetic-sod1" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 1 gene, 1,226 bp">1,226 bp</button>
+            <div class="design-links">
+              <a download href="./downloads/synthetic-sod1.zip" aria-label="Synthetic, SOD1, FASTA and BED">FASTA + BED</a>
+            </div>
+          </td>
           <td class="empty"></td>
           <td class="design" data-run="synthetic">
             <button type="button" class="design-trigger" data-design="synthetic" aria-controls="refinement" aria-expanded="false" aria-label="Synthetic, 6 genes, 20,508 bp">20,508 bp</button>

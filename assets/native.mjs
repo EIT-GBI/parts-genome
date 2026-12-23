@@ -25,7 +25,7 @@ const tsv = rows => rows.map(row => row.join('\t') + '\n').join('');
 export async function exportNativeRun(run, sources, genes, readReference, flank = defaultNativeFlank) {
   const {region, re2g} = sources;
   if (!Number.isInteger(flank) || flank < 0 || flank > nativeFlankLimit(genes, region)) {
-    throw new Error('Choose a flank that keeps the three Native loci separate.');
+    throw new Error('Choose a flank within the allowed range for this Native run.');
   }
   const contig = `${region.chrom}_native`;
   const parts = await Promise.all(genes.map(gene =>

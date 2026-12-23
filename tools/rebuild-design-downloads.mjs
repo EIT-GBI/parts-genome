@@ -6,20 +6,23 @@ import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 import {withCoreRunTotals} from '../assets/core-introns.mjs';
 import {withSyntheticRunTotals} from '../assets/synthetic.mjs';
-import {exportRun} from '../assets/design.mjs';
+import {exportRun, withIntermediateRunTotals} from '../assets/design.mjs';
 import {exportNativeRun} from '../assets/native.mjs';
 import {hap1Source, inclusiveAtacProvenance, inclusiveWithAtac, withInclusiveRunTotals} from '../assets/inclusive-atac.mjs';
 
 const requested = process.argv.slice(2);
-const selections = new Set(requested.length ? requested : ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware-three']);
 const site = new URL('../', import.meta.url);
 const data = new URL('data/', site);
 const downloads = new URL('downloads/', site);
 const json = async name => JSON.parse(await readFile(new URL(name, data), 'utf8'));
 const synthetic = {parts: await json('synthetic-parts.json'), stats: await json('gene-stats.json')};
-const dashboard = withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(await json('dashboard.json')), synthetic),
+const dashboard = withInclusiveRunTotals(
+  withSyntheticRunTotals(withIntermediateRunTotals(withCoreRunTotals(await json('dashboard.json'))), synthetic),
   await json('atac-sources.json'));
-const supported = ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware'];
+const defaults = ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware-three',
+  'regulatory-aware-sod1', 'intermediate-sod1', 'miniec-v3-sod1'];
+const selections = new Set(requested.length ? requested : defaults);
+const supported = ['core', 'core-full-utr', 'native', 'synthetic', 'inclusive', 'regulatory-aware', 'intermediate', 'miniec-v3'];
 for (const selection of selections) {
   const strategy = dashboard.runs[selection]?.strategy ?? selection;
   if (!supported.includes(strategy)) throw new Error(`Unsupported rebuild selection ${selection}.`);

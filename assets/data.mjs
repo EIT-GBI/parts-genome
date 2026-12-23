@@ -1,7 +1,8 @@
 import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-variants';
-import {withSyntheticRunTotals} from './synthetic.mjs?v=synthetic-intron-flanks';
+import {withSyntheticRunTotals} from './synthetic.mjs?v=sod1-runs';
+import {withIntermediateDesign, withIntermediateRunTotals} from './design.mjs?v=sod1-runs';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
-import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=atac-promoter';
+import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=sod1-runs';
 
 const directory = new URL('../data/', import.meta.url);
 const assets = new Map();
@@ -23,9 +24,9 @@ function load(path, format = 'json') {
 let dashboard;
 const loadAtacSources = () => load('atac-sources.json?v=atac-50kb');
 export const loadDashboard = () => dashboard ??= Promise.all([
-  load('dashboard.json?v=atac-promoter'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'), loadAtacSources(),
+  load('dashboard.json?v=sod1-runs'), load('synthetic-parts.json?v=synthetic-promoters'), load('gene-stats.json?v=core-26'), loadAtacSources(),
 ]).then(([snapshot, parts, stats, atac]) =>
-  withInclusiveRunTotals(withSyntheticRunTotals(withCoreRunTotals(snapshot), {parts, stats}), atac)).catch(error => {
+  withInclusiveRunTotals(withSyntheticRunTotals(withIntermediateRunTotals(withCoreRunTotals(snapshot)), {parts, stats}), atac)).catch(error => {
   dashboard = undefined;
   throw error;
 });
@@ -42,13 +43,15 @@ export async function loadGene(gene, transcript) {
   if (!isoforms[gene].options.some(option => option.transcript === transcript)) {
     throw new Error(`Choose a ranked coding RefSeq transcript for ${gene}.`);
   }
-  return withCoreDesign((await transcriptAsset(gene, transcript)).row);
+  const row = withCoreDesign((await transcriptAsset(gene, transcript)).row);
+  return baseline.designs.intermediate ? withIntermediateDesign(row) : row;
 }
 
 export async function loadTracks(gene, strategy, transcript, selectedRow) {
   const {row, figures} = await transcriptAsset(gene, transcript);
   const core = isCoreStrategy(strategy);
   let current = selectedRow ?? (core ? withCoreDesign(row) : row);
+  if (strategy === 'intermediate' && !selectedRow) current = await loadGene(gene, transcript);
   if (strategy === 'inclusive' && !selectedRow) {
     const {inclusiveAtac} = await loadDashboard();
     current = inclusiveWithAtac(row, new Set([hap1Source.id]), inclusiveAtac);

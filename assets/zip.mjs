@@ -15,27 +15,41 @@ function crc32(bytes) {
 export function readZipEntries(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder();
-  const entries = [];
-  let offset = 0;
-  while (offset + 30 <= view.byteLength && view.getUint32(offset, true) === 0x04034b50) {
-    const flags = view.getUint16(offset + 6, true);
-    const method = view.getUint16(offset + 8, true);
-    const size = view.getUint32(offset + 18, true);
-    const nameLength = view.getUint16(offset + 26, true);
-    const nameStart = offset + 30;
-    const dataStart = nameStart + nameLength + view.getUint16(offset + 28, true);
-    const next = dataStart + size;
-    if ((flags & ~0x800) || ![0, 8].includes(method) || !nameLength || next > bytes.length) {
+  const incomplete = () => new Error('The Native ZIP is incomplete.');
+  // The central directory supplies sizes even when a local header uses a data descriptor.
+  let end = bytes.length - 22;
+  const earliest = Math.max(0, end - 0xffff);
+  while (end >= earliest && (view.getUint32(end, true) !== 0x06054b50 ||
+    end + 22 + view.getUint16(end + 20, true) !== bytes.length)) end--;
+  if (end < earliest || view.getUint32(end + 4, true)) throw incomplete();
+  const count = view.getUint16(end + 10, true);
+  const centralStart = view.getUint32(end + 16, true);
+  if (!count || view.getUint16(end + 8, true) !== count || centralStart + view.getUint32(end + 12, true) !== end) {
+    throw incomplete();
+  }
+  const entries = new Map();
+  let offset = centralStart;
+  for (let index = 0; index < count; index++) {
+    if (offset + 46 > end || view.getUint32(offset, true) !== 0x02014b50) throw incomplete();
+    const flags = view.getUint16(offset + 8, true);
+    const method = view.getUint16(offset + 10, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const local = view.getUint32(offset + 42, true);
+    if ((flags & ~0x80e) || ![0, 8].includes(method) || !nameLength) {
       throw new Error('The Native ZIP contains an unsupported entry.');
     }
+    const nameStart = offset + 46;
+    const next = nameStart + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+    if (next > end || local + 30 > centralStart || view.getUint32(local, true) !== 0x04034b50) throw incomplete();
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const stop = start + view.getUint32(offset + 20, true);
     const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength));
-    entries.push([name, {data: bytes.subarray(dataStart, next), method,
-      crc: view.getUint32(offset + 14, true), originalSize: view.getUint32(offset + 22, true)}]);
+    if (stop > centralStart || entries.has(name)) throw incomplete();
+    entries.set(name, {data: bytes.subarray(start, stop), method,
+      crc: view.getUint32(offset + 16, true), originalSize: view.getUint32(offset + 24, true)});
     offset = next;
   }
-  if (!entries.length || offset + 4 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) {
-    throw new Error('The Native ZIP is incomplete.');
-  }
+  if (offset !== end) throw incomplete();
   return Object.fromEntries(entries);
 }
 
