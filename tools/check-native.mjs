@@ -35,9 +35,10 @@ for (const [flank, rows, total] of [
 ]) {
   const files = await exportNativeRun(native, dashboard.sources, rows, readReference, flank);
   const [header, ...lines] = files['native.fa'].trimEnd().split('\n');
-  assert.match(header, /^>chr21_native genes=SOD1,YBEY,CHAF1B /);
+  assert.equal(header, '>chr21_N3');
   const sequence = lines.join('');
   const manifest = JSON.parse(files['manifest.json']);
+  assert.equal(manifest.sequences[0].contig, 'chr21_N3');
   assert.equal(manifest.flank_bp_per_end, flank);
   assert.equal(manifest.sequences[0].bp, total);
   assert.equal(sequence.length, total);
@@ -53,7 +54,7 @@ for (const [flank, rows, total] of [
     assert.equal(locus.start, offset);
     assert.equal(locus.end, offset + end - start);
     assert.equal(sequence.slice(locus.start, locus.end), readReference(start, end));
-    assert.equal(mappings[i], ['chr21_native', offset, locus.end, 'native', 'chr21', start, end, gene.gene].join('\t'));
+    assert.equal(mappings[i], ['chr21_N3', offset, locus.end, 'native', 'chr21', start, end, gene.gene].join('\t'));
     for (const feature of ['Promoter', 'rE2G']) {
       for (const [a, b] of gene.features[feature]) {
         assert(start <= a && b <= end);

@@ -162,8 +162,17 @@ async function sha256(value) {
   return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function assembleGene(gene, strategy, design, readReference, watermark) {
-  const contig = `${gene.gene}_${strategy}`;
+const strategyCodes = {
+  core: 'C', 'core-full-utr': 'CF', 'regulatory-aware': 'RA', intermediate: 'IM',
+  inclusive: 'I', native: 'N', 'miniec-v3': 'M3', synthetic: 'S',
+};
+
+export function sequenceRecordId(name, strategy, geneCount) {
+  return `${name}_${strategyCodes[strategy]}${geneCount}`;
+}
+
+export async function assembleGene(gene, strategy, design, readReference, watermark, geneCount = 1) {
+  const contig = sequenceRecordId(gene.gene, strategy, geneCount);
   const components = assemblyComponents(design);
   const dna = [], bed = [], mapping = [];
   for (const {kind, sourceStart, sourceEnd, start, end, event} of components) {
@@ -198,9 +207,8 @@ export async function assembleGene(gene, strategy, design, readReference, waterm
     }
   }
   const sequence = marks?.sequence ?? reference;
-  const watermarkHeader = marks ? ` watermark_id=${marks.summary.id}` : '';
   const lines = sequence.match(/.{1,80}/g) ?? [];
-  const fasta = `>${contig} transcript=${gene.transcript} hg38_strand=${gene.strand} orientation=reference-forward${watermarkHeader}\n${lines.join('\n')}\n`;
+  const fasta = `>${contig}\n${lines.join('\n')}\n`;
   const manifest = {
     contig, gene: gene.gene, transcript: gene.transcript, strategy, strand: gene.strand,
     retained: design.retained, toronto_score: gene.fitness, ambiguous_bp: (sequence.match(/N/g) ?? []).length,
@@ -224,7 +232,8 @@ export async function exportRun(name, run, sources, choices, loadGene, readRefer
     const {transcript, edits = [], parts} = choices[symbol] ?? {};
     const gene = await loadGene(symbol, transcript);
     const design = run.strategy === 'synthetic' ? syntheticDesign(gene, synthetic, parts) : gene.designs[run.strategy];
-    return assembleGene(gene, run.strategy, refineDesign(gene, run.strategy, edits, design), readReference, watermark);
+    const refined = refineDesign(gene, run.strategy, edits, design);
+    return assembleGene(gene, run.strategy, refined, readReference, watermark, run.genes.length);
   }));
   const manifestSources = {...sources};
   if (run.strategy !== 'inclusive') delete manifestSources.atac;

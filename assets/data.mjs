@@ -1,6 +1,6 @@
 import {isCoreStrategy, withCoreDesign, withCoreRunTotals} from './core-introns.mjs?v=core-variants';
 import {withSyntheticRunTotals} from './synthetic.mjs?v=sod1-runs';
-import {withIntermediateDesign, withIntermediateRunTotals} from './design.mjs?v=sod1-runs';
+import {withIntermediateDesign, withIntermediateRunTotals} from './design.mjs?v=short-fasta';
 import {addAtacTrack} from './atac-track.mjs?v=detailed-atac';
 import {hap1Source, inclusiveWithAtac, withInclusiveRunTotals} from './inclusive-atac.mjs?v=sod1-runs';
 

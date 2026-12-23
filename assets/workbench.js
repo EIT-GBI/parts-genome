@@ -1,7 +1,7 @@
-import {loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=sod1-runs';
-import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=sod1-runs';
+import {loadDashboard, loadGene, loadTracks, readNativeReference, readReference} from './data.mjs?v=short-fasta';
+import {assembleGene, assemblyComponents, exportRun, refineDesign} from './design.mjs?v=short-fasta';
 import {isCoreStrategy} from './core-introns.mjs?v=core-variants';
-import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=sod1-runs';
+import {defaultNativeFlank, exportNativeRun, nativeDesign, nativeFlankLimit} from './native.mjs?v=short-fasta';
 import {syntheticDefaults, syntheticDesign} from './synthetic.mjs?v=sod1-runs';
 import {designComposition, partitionDesignSegments} from './segments.mjs?v=strategy-composition';
 import {availableTracks, layoutTracks} from './track-folding.mjs?v=detailed-atac';
@@ -1102,7 +1102,7 @@ async function refreshWatermark() {
       const design = currentDesign();
       const reader = run.strategy === 'inclusive' ? readNativeReference : readReference;
       const preview = await assembleGene(row, run.strategy, design, reader,
-        {...settings, run: run.watermark_namespace ?? name});
+        {...settings, run: run.watermark_namespace ?? name}, run.genes.length);
       if (request !== watermarkRequest) return;
       watermarkPreview = preview;
     } catch (error) {

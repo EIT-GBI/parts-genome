@@ -32,6 +32,7 @@ async function readReference(start, end) {
 const sequences = file => file.trim().split('>').slice(1).map(record => record.split('\n').slice(1).join(''));
 const tags = new Set();
 const markedSequences = new Set();
+const recordIds = new Set();
 const fourfoldFamilies = new Set(['TC', 'CT', 'CC', 'CG', 'AC', 'GT', 'GC', 'GG']);
 let records = 0;
 let runs = 0;
@@ -50,6 +51,13 @@ for (const [name, run] of Object.entries(data.runs)) {
   assert.equal(baseline['watermark.tsv'], undefined);
   const manifest = JSON.parse(marked['manifest.json']);
   assert.equal(manifest.watermark.seed, '2026');
+  const headers = marked[`${name}.fa`].split('\n').filter(line => line.startsWith('>'));
+  assert.deepEqual(headers, manifest.sequences.map(({contig}) => `>${contig}`));
+  for (const header of headers) {
+    assert.match(header, /^>[A-Za-z0-9_]{1,15}$/);
+    assert(!recordIds.has(header), `${name} has a duplicate FASTA ID`);
+    recordIds.add(header);
+  }
   const original = sequences(baseline[`${name}.fa`]);
   const withMarks = sequences(marked[`${name}.fa`]);
   const index = new Map(manifest.sequences.map((row, i) => [row.contig, i]));

@@ -1,4 +1,4 @@
-import {assembleGene} from './design.mjs?v=native-loci';
+import {assembleGene, sequenceRecordId} from './design.mjs?v=short-fasta';
 
 export const defaultNativeFlank = 10000;
 
@@ -27,7 +27,8 @@ export async function exportNativeRun(run, sources, genes, readReference, flank 
   if (!Number.isInteger(flank) || flank < 0 || flank > nativeFlankLimit(genes, region)) {
     throw new Error('Choose a flank within the allowed range for this Native run.');
   }
-  const contig = `${region.chrom}_native`;
+  const name = genes.length === 1 ? genes[0].gene : region.chrom;
+  const contig = sequenceRecordId(name, 'native', genes.length);
   const parts = await Promise.all(genes.map(gene =>
     assembleGene(gene, 'native', nativeDesign(gene, region, flank), readReference)));
   const dna = [], bed = [], mapping = [], loci = [];
@@ -54,7 +55,7 @@ export async function exportNativeRun(run, sources, genes, readReference, flank 
     orientation: 'Each locus is in hg38 reference-forward orientation. The FASTA concatenates the loci in the listed gene order.',
   };
   return {
-    'native.fa': `>${contig} genes=${genes.map(gene => gene.gene).join(',')} flank_bp_per_end=${flank}\n${sequence.match(/.{1,80}/g).join('\n')}\n`,
+    'native.fa': `>${contig}\n${sequence.match(/.{1,80}/g).join('\n')}\n`,
     'native.bed': tsv(bed),
     'native.mapping.tsv': tsv([['contig', 'start', 'end', 'kind', 'hg38_chrom', 'hg38_start', 'hg38_end', 'annotation'], ...mapping]),
     'manifest.json': JSON.stringify(manifest, null, 2) + '\n',
